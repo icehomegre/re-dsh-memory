@@ -1,6 +1,7 @@
 /** Browser/Host wire values for the dedicated loopback Memory RPC channel. */
 
 import { isConsolidationReviewId } from './consolidation-identity.ts'
+import { MEMORY_DESCRIPTION_MAX_CHARS } from './memory-limits.ts'
 
 /** Opaque content revision used for compare-and-swap writes. */
 export type MemoryRevision = string & { readonly __memoryRevision: unique symbol }
@@ -38,10 +39,17 @@ export interface WorkspaceRecordView {
   content: string
 }
 
+/** One Workspace record file that could not be parsed. */
+export interface WorkspaceMemoryIssueView {
+  file: string
+  message: string
+}
+
 /** Complete read-only Workspace projection returned to the Browser. */
 export interface WorkspaceReadResponse extends WorkspaceSummary {
   index: string
   records: WorkspaceRecordView[]
+  issues: WorkspaceMemoryIssueView[]
 }
 
 /** Ordered catalog returned by the Workspace list endpoint. */
@@ -317,15 +325,24 @@ export function parseWorkspaceListResponse(value: unknown): WorkspaceListRespons
 /** Parse one complete read-only Workspace projection on both sides of the wire. */
 export function parseWorkspaceReadResponse(value: unknown): WorkspaceReadResponse {
   const record = requireRecord(value, 'workspace read response')
-  requireExactKeys(record, ['workspaceId', 'displayName', 'revision', 'recordCount', 'index', 'records'], 'workspace read response')
+  requireExactKeys(record, ['workspaceId', 'displayName', 'revision', 'recordCount', 'index', 'records', 'issues'], 'workspace read response')
   const summary = parseWorkspaceSummaryFields(record, 'workspace read response')
   if (typeof record.index !== 'string') throw new TypeError('workspace read response.index must be a string')
   if (!Array.isArray(record.records)) throw new TypeError('workspace read response.records must be an array')
+  if (!Array.isArray(record.issues)) throw new TypeError('workspace read response.issues must be an array')
   const records = record.records.map((entry, index) => parseWorkspaceRecord(entry, `workspace read response.records[${index}]`))
   if (records.length !== summary.recordCount) {
     throw new TypeError('workspace read response.recordCount must match records length')
   }
-  return { ...summary, index: record.index, records }
+  const issues = record.issues.map((entry, index) => {
+    const label = `workspace read response.issues[${index}]`
+    const issue = requireRecord(entry, label)
+    requireExactKeys(issue, ['file', 'message'], label)
+    if (typeof issue.file !== 'string' || issue.file === '') throw new TypeError(`${label}.file must be a non-empty string`)
+    if (typeof issue.message !== 'string' || issue.message === '') throw new TypeError(`${label}.message must be a non-empty string`)
+    return { file: issue.file, message: issue.message }
+  })
+  return { ...summary, index: record.index, records, issues }
 }
 
 /** Parse a Workspace commit result before either side trusts its revision. */
@@ -532,6 +549,9 @@ function parseWorkspaceRecord(value: unknown, label: string): WorkspaceRecordVie
   requireExactKeys(record, ['name', 'description', 'type', 'content'], label)
   const name = requireWorkspaceMemoryName(record.name, `${label}.name`)
   const description = requireNonEmptySingleLine(record.description, `${label}.description`)
+  if (Array.from(description).length > MEMORY_DESCRIPTION_MAX_CHARS) {
+    throw new TypeError(`${label}.description must be at most ${MEMORY_DESCRIPTION_MAX_CHARS} characters`)
+  }
   if (record.type !== 'feedback' && record.type !== 'project' && record.type !== 'reference') {
     throw new TypeError(`${label}.type must be feedback, project, or reference`)
   }

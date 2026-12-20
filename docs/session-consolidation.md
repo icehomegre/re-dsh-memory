@@ -143,14 +143,14 @@ worker 的模型可见信息分两部分：
 
 ### 6.3 能力限制
 
-已实现：worker 先以 scoped restriction 拒绝全部继承工具，再只注册一个 scoped proposal tool：`memory_review_propose`。工具参数声明 `final`、Global `replace-global`、Workspace `put/delete`、record 与 evidence range；Host parser 仍执行第二层严格校验。`final=false` 只校验草稿并允许下一轮，只有校验通过的 `final=true` 才结束 attempt。它不获得：
+已实现：worker 先以 scoped restriction 拒绝全部继承工具，再只注册一个 scoped proposal tool：`memory_review_propose`。工具参数声明 `final`、Global `replace-global`、Workspace `put/delete`、record 与 evidence range；Host parser 仍执行第二层严格校验。`final=false` 只校验草稿并允许下一轮，只有校验通过的 `final=true` 才结束 attempt。DSH 0.3 的 CUA 插件会在 Agent 自己的 scope 注册 `cua_run_code`，`tools.restrict()` 不会遮住它，所以 worker 另外注册 scoped `tools.guard()`：除 `memory_review_propose` 外的任何工具调用都被拒绝执行（0.3 冒烟实测发现）。它不获得：
 
 - `memory_update`；
 - 文件读写、shell、网络或 MCP 工具；
 - Browser RPC、MemoryStore 或 SessionPersistence；
 - 任意 root、path、cwd、Workspace id/key 或 expected revision。
 
-实现使用 Agent setup scope 中的 `tools.restrict({ allow: [] })` 与本地 `tools.register()`。complete system section 替代普通 system prompt，并通过 `suppressRuntimeContext()` 关闭普通动态上下文。Worker 可以进行多轮 Provider 请求；全部 draft tool call 与结果都进入 Session，只有最终调用会执行 `concludeTurn()`。真实 DSH 组装测试仍需证明最终 request header 与持久化 replay 的一致性。
+实现使用 Agent setup scope 中的 `tools.restrict({ allow: [] })`、本地 `tools.register()` 与（如果可用）`tools.guard()`。complete system section 替代普通 system prompt，并通过 `suppressRuntimeContext()` 关闭普通动态上下文。Worker 可以进行多轮 Provider 请求；全部 draft tool call 与结果都进入 Session，只有最终调用会执行 `concludeTurn()`。DSH 0.3.0-rc.4 隔离冒烟已验证 request 中能看到 proposal tool（同时可见的 `cua_run_code` 被 guard 拒绝）以及持久化 replay。
 
 ### 6.4 模型与运行限制
 
@@ -363,14 +363,14 @@ planned after 是内容寻址 revision。即使其他操作独立产生了完全
 
 ## 10. 并发与锁顺序
 
-已实现两层锁：
+已实现两层锁，两者都同时具备进程内队列与跨进程锁文件：
 
-1. review lock：按 review id 串行化相同 source/version 的触发、attempt 和恢复；
-2. `MemoryStore` Global/Workspace scope lock：只包围各自 commit 的短临界区。
+1. review lock：按 review id 串行化相同 source/version 的触发、attempt 和恢复；锁文件跨整个 worker 运行持有，靠心跳维持，等待可被 AbortSignal 取消；
+2. `MemoryStore` Global/Workspace scope lock：只包围各自 commit 的短临界区；settings 写也使用独立锁文件。
 
-不得在模型调用期间持有 memory scope lock。锁顺序固定为先 review、后 Global/Workspace commit。
+不得在模型调用期间持有 memory scope lock。锁顺序固定为先 review、后 Global/Workspace commit。若 Global 已写入而配对的 Workspace 提交因 `MemoryConflictError` 失败，协调器会把 Global 回滚到提交前内容再记录 `target-conflict`；恢复流程遇到同样的冲突也执行回滚，避免留下半个事务。进程崩溃留下的 `committing` receipt 仍在下次触发时从 worker Session 重建 plan 并收敛。
 
-第一版假设同一个 `$DSH_HOME` 由一个 Host 进程管理；不声称支持多个进程同时写同一 memory root。若未来支持多 Host，需要文件锁或新的事务后端，并单独做设计变更。
+锁文件位于 `$DSH_HOME/memory/.locks/`，是本地文件系统的 advisory lock；网络共享目录、容器挂载或绕过 store 手工改文件不在保证范围内。
 
 ## 11. Browser RPC 与 UI
 

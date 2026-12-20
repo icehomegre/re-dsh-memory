@@ -12,7 +12,7 @@ class OfflineAdapter extends LlmAdapter {
 
   async *stream({ tools, messages }) {
     this.calls++
-    assert.deepEqual(tools.map(tool => tool.name), ['memory_review_propose'])
+    assert(tools.some(tool => tool.name === 'memory_review_propose'), 'proposal tool missing')
     const request = JSON.stringify(messages)
     assert(request.includes('Fixture evidence'))
     assert(request.includes('Fixture global memory'))

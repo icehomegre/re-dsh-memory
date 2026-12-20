@@ -41,6 +41,7 @@ type Behavior =
 class FakeWorkerHost {
   readonly sections: unknown[] = []
   readonly restrictions: unknown[] = []
+  readonly guards: Array<(execution: { readonly name: string }) => string | undefined> = []
   readonly messages: unknown[] = []
   readonly events: unknown[] = []
   readonly createOptions: unknown[] = []
@@ -67,6 +68,7 @@ class FakeWorkerHost {
         tools: {
           restrict: (value) => { this.restrictions.push(value); return () => undefined },
           register: (value) => { this.tools.push(value as Tool); return () => undefined },
+          guard: (value) => { this.guards.push(value); return () => undefined },
         },
         on: ((_event: 'agent/pre-step' | 'agent/error', listener: unknown) => {
           if (_event === 'agent/pre-step') this.preStep = listener as ConsolidationPreStepListener
@@ -231,6 +233,9 @@ describe('SessionConsolidationWorker', () => {
     expect(host.sections).toMatchObject([{ text: expect.stringContaining('Call memory_review_propose as needed') }])
     expect(host.restrictions).toEqual([{ allow: [] }])
     expect(host.tools.map(tool => tool.name)).toEqual([CONSOLIDATION_PROPOSAL_TOOL])
+    expect(host.guards).toHaveLength(1)
+    expect(host.guards[0]!({ name: CONSOLIDATION_PROPOSAL_TOOL })).toBeUndefined()
+    expect(host.guards[0]!({ name: 'cua_run_code' })).toMatch(/not available/)
     expect(host.tools[0]?.parameters).toMatchObject({
       outcome: { type: 'string', required: true },
       changes: {

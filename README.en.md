@@ -136,6 +136,7 @@ Default layout:
 $DSH_HOME/memory/
 ├── GLOBAL.md
 ├── settings.yml
+├── .locks/                             # short-lived cross-process write locks
 ├── consolidator-workspace/             # dedicated cwd for internal review Sessions
 ├── debug/<review-id>/attempt-<n>.jsonl # written only when Debug is enabled
 ├── reviews/<review-id>.md
@@ -149,7 +150,7 @@ $DSH_HOME/memory/
 - Debug is off by default and does not record conversation evidence, memory/model proposal bodies, or API keys;
 - `MEMORY.md` is a rebuildable index; detailed Markdown files are authoritative Workspace data.
 
-Concurrency protection currently applies within one MemoryStore instance. Use one DSH writer process per `$DSH_HOME`; independent processes writing concurrently to the same directory can still overwrite each other's changes.
+Writes (Global, Workspace, receipts, settings) are serialized across processes through lock files under `.locks/`; per-scope revision CAS still rejects stale writes. Reads stay lock-free and rely on renaming a complete generation. A `<workspace-key>.backup` directory or stale `.stage-*` directory left by an interrupted publish is restored or removed on the next initialization. The lock files are advisory and assume a local filesystem; network shares and container mounts are not guaranteed. Running one primary DSH writer per `$DSH_HOME` is still recommended.
 
 “Local-first” means that authoritative memory is stored locally; it does not mean that every model operation runs offline. Normal Agent requests send the visible memory context to that Agent's model. Manual Session consolidation sends filtered conversation content, Global memory, and current Workspace memories to the model provider selected in Settings. Enable these features only when the provider's privacy policy is appropriate for your data.
 

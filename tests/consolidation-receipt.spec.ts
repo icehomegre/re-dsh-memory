@@ -10,7 +10,7 @@ import {
   type ConsolidationCommitInput,
 } from '../src/consolidation-receipt.ts'
 import type { MemorySessionSnapshot } from '../src/host-contracts.ts'
-import { MarkdownMemoryStore } from '../src/memory-store.ts'
+import { MarkdownMemoryStore, MemoryConflictError } from '../src/memory-store.ts'
 import { SessionConsolidator } from '../src/session-consolidator.ts'
 
 const roots: string[] = []
@@ -264,6 +264,60 @@ describe('ConsolidationCommitCoordinator', () => {
     await expect(coordinator.commit(request)).rejects.toMatchObject({ code: 'unstable' })
     expect(receipts.read(request.input.reviewId)).toBeUndefined()
   })
+
+  it('rolls back an applied Global change when the Workspace commit conflicts', async () => {
+    const proposal = validProposal() as { outcome: string; changes: unknown[] }
+    const setupResult = await setup({
+      outcome: 'changes',
+      changes: [{
+        action: 'replace-global',
+        content: '# Global Memory\n\n- Prefer concise answers.\n',
+        evidence: [{ fromSeq: 0, toSeq: 0 }],
+      }, ...proposal.changes],
+    })
+    const before = await setupResult.store.readGlobal()
+    vi.spyOn(setupResult.store, 'commitWorkspace')
+      .mockRejectedValueOnce(new MemoryConflictError(before.revision))
+
+    const result = await setupResult.coordinator.commit(setupResult.request)
+    expect(result).toMatchObject({ outcome: 'target-conflict' })
+    expect(await setupResult.store.readGlobal()).toEqual(before)
+    expect((await setupResult.store.readWorkspace(setupResult.request.input.workspace.scope)).records).toEqual([])
+    expect(setupResult.receipts.read(setupResult.request.input.reviewId)?.state).toBe('target-conflict')
+  })
+
+  it('rolls back a half-applied Global change when recovery finds a conflicting Workspace', async () => {
+    const proposal = validProposal() as { outcome: string; changes: unknown[] }
+    const setupResult = await setup({
+      outcome: 'changes',
+      changes: [{
+        action: 'replace-global',
+        content: '# Global Memory\n\n- Prefer concise answers.\n',
+        evidence: [{ fromSeq: 0, toSeq: 0 }],
+      }, ...proposal.changes],
+    })
+    const before = await setupResult.store.readGlobal()
+    const workspaceCommit = vi.spyOn(setupResult.store, 'commitWorkspace')
+      .mockRejectedValueOnce(new Error('simulated process crash'))
+    await expect(setupResult.coordinator.commit(setupResult.request)).rejects.toThrow('simulated process crash')
+    expect((await setupResult.store.readGlobal()).content).toContain('Prefer concise answers.')
+    workspaceCommit.mockRestore()
+
+    const current = await setupResult.store.readWorkspace(setupResult.request.input.workspace.scope)
+    await setupResult.store.commitWorkspace({
+      scope: setupResult.request.input.workspace.scope,
+      expectedRevision: current.revision,
+      changes: [{ action: 'put', record: {
+        name: 'other-change', description: 'Concurrent durable change.', type: 'project', content: 'Keep this.',
+      } }],
+    })
+
+    const recovered = await setupResult.coordinator.commit(setupResult.request)
+    expect(recovered).toMatchObject({ outcome: 'target-conflict', recovered: true })
+    expect(await setupResult.store.readGlobal()).toEqual(before)
+    expect((await setupResult.store.readWorkspace(setupResult.request.input.workspace.scope)).records)
+      .toMatchObject([{ name: 'other-change' }])
+  })
 })
 
 describe('ConsolidationReceiptStore', () => {
@@ -294,6 +348,36 @@ describe('ConsolidationReceiptStore', () => {
     releaseFirst?.()
     await Promise.all([first, second])
     expect(order).toEqual(['first-enter', 'first-exit', 'second-enter'])
+  })
+
+  it('serializes one review across receipt stores that share a directory', async () => {
+    const { receipts, request } = await setup()
+    const other = new ConsolidationReceiptStore(receipts.directory)
+    const order: string[] = []
+    let releaseFirst: (() => void) | undefined
+    const gate = new Promise<void>((resolve) => { releaseFirst = resolve })
+    const first = receipts.withReviewLock(request.input.reviewId, async () => {
+      order.push('first-enter')
+      await gate
+      order.push('first-exit')
+    })
+    await new Promise(resolve => setTimeout(resolve, 30))
+    const second = other.withReviewLock(request.input.reviewId, async () => {
+      order.push('second-enter')
+    })
+    await new Promise(resolve => setTimeout(resolve, 60))
+    expect(order).toEqual(['first-enter'])
+    releaseFirst?.()
+    await Promise.all([first, second])
+    expect(order).toEqual(['first-enter', 'first-exit', 'second-enter'])
+  })
+
+  it('skips unreadable receipt files without failing receipt discovery', async () => {
+    const { coordinator, receipts, request } = await setup()
+    const committed = await coordinator.commit(request)
+    writeFileSync(join(receipts.directory, `review-${'b'.repeat(64)}.md`), 'not a receipt\n', 'utf8')
+    expect(receipts.listCommittingBySourceSession('source-session')).toEqual([])
+    expect(receipts.latestBySourceSession('source-session', 'source:a')).toEqual(committed.receipt)
   })
 
   it('rejects malformed or path-like receipt identities and unknown disk fields', async () => {

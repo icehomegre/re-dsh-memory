@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse, stringify } from 'yaml'
+import { withFileLock } from './file-lock.ts'
 import type {
   ConsolidationEvidenceRange,
   ConsolidationProposalChange,
@@ -106,6 +107,7 @@ export class ConsolidationReceiptStore {
   constructor(
     readonly directory: string,
     private readonly now: () => Date = () => new Date(),
+    private readonly onError: (message: string) => void = () => {},
   ) {}
 
   read(reviewId: string): ConsolidationReceipt | undefined {
@@ -118,10 +120,7 @@ export class ConsolidationReceiptStore {
   /** Discover durable commit intents for one source Session without reading Session storage. */
   listCommittingBySourceSession(sourceSessionId: string): ConsolidationReceipt[] {
     if (sourceSessionId.trim() === '') throw new TypeError('source Session id must not be empty')
-    if (!existsSync(this.directory)) return []
-    return readdirSync(this.directory, { withFileTypes: true })
-      .filter(entry => entry.isFile() && /^review-[a-f0-9]{64}\.md$/u.test(entry.name))
-      .map(entry => this.read(entry.name.slice(0, -3))!)
+    return this.listAll()
       .filter(receipt => receipt.sourceSessionId === sourceSessionId && receipt.state === 'committing')
       .sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.reviewId.localeCompare(right.reviewId))
   }
@@ -157,7 +156,7 @@ export class ConsolidationReceiptStore {
     return this.now().toISOString()
   }
 
-  async withReviewLock<T>(reviewId: string, body: () => Promise<T>): Promise<T> {
+  async withReviewLock<T>(reviewId: string, body: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     assertReviewId(reviewId)
     const previous = this.locks.get(reviewId) ?? Promise.resolve()
     let release: (() => void) | undefined
@@ -166,11 +165,20 @@ export class ConsolidationReceiptStore {
     this.locks.set(reviewId, queued)
     await previous
     try {
-      return await body()
+      return await withFileLock(this.lockPath(reviewId), body, {
+        timeoutMs: 300_000,
+        staleMs: 30_000,
+        ...(signal === undefined ? {} : { signal }),
+      })
     } finally {
       release?.()
       if (this.locks.get(reviewId) === queued) this.locks.delete(reviewId)
     }
+  }
+
+  /** Lock file shared by every receipt store that writes the same reviews directory. */
+  lockPath(reviewId: string): string {
+    return join(this.directory, '.locks', `${reviewId}.lock`)
   }
 
   private pathFor(reviewId: string): string {
@@ -179,9 +187,16 @@ export class ConsolidationReceiptStore {
 
   private listAll(): ConsolidationReceipt[] {
     if (!existsSync(this.directory)) return []
-    return readdirSync(this.directory, { withFileTypes: true })
-      .filter(entry => entry.isFile() && /^review-[a-f0-9]{64}\.md$/u.test(entry.name))
-      .map(entry => this.read(entry.name.slice(0, -3))!)
+    const receipts: ConsolidationReceipt[] = []
+    for (const entry of readdirSync(this.directory, { withFileTypes: true })) {
+      if (!entry.isFile() || !/^review-[a-f0-9]{64}\.md$/u.test(entry.name)) continue
+      try {
+        receipts.push(this.read(entry.name.slice(0, -3))!)
+      } catch (error: unknown) {
+        this.onError(`ignoring unreadable consolidation receipt ${entry.name}: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+    return receipts
   }
 }
 
@@ -211,7 +226,11 @@ export class ConsolidationCommitCoordinator {
   ) {}
 
   commit(request: ConsolidationCommitInput): Promise<ConsolidationCommitResult> {
-    return this.receipts.withReviewLock(request.input.reviewId, () => this.commitWithinReviewLock(request))
+    return this.receipts.withReviewLock(
+      request.input.reviewId,
+      () => this.commitWithinReviewLock(request),
+      request.signal,
+    )
   }
 
   /** Commit when the caller already owns the review lock across the model attempt. */
@@ -259,7 +278,10 @@ export class ConsolidationCommitCoordinator {
     const [global, current] = await Promise.all([this.memory.readGlobal(), this.memory.readWorkspace(target)])
     const globalKnown = global.revision === plan.globalBefore.revision || global.revision === plan.globalPreview.revision
     const workspaceKnown = current.revision === receipt.beforeRevision || current.revision === receipt.plannedAfterRevision
-    if (!globalKnown || !workspaceKnown) return this.finishConflict(receipt, true)
+    if (!globalKnown || !workspaceKnown) {
+      await this.rollbackAppliedGlobal(plan)
+      return this.finishConflict(receipt, true)
+    }
     if (global.revision === plan.globalPreview.revision && current.revision === receipt.plannedAfterRevision) {
       const completed = completeReceipt(receipt, 'committed', this.receipts.timestamp())
       this.receipts.write(completed)
@@ -312,7 +334,23 @@ export class ConsolidationCommitCoordinator {
       return { outcome: 'committed', recovered, receipt: completed }
     } catch (error: unknown) {
       if (!(error instanceof MemoryConflictError)) throw error
+      await this.rollbackAppliedGlobal(plan)
       return this.finishConflict(receipt, recovered)
+    }
+  }
+
+  /** Undo this review's Global write when the paired Workspace write cannot land. */
+  private async rollbackAppliedGlobal(plan: ConsolidationProposalPlan): Promise<void> {
+    if (!plan.globalPreview.changed) return
+    const current = await this.memory.readGlobal()
+    if (current.revision !== plan.globalPreview.revision) return
+    try {
+      await this.memory.commitGlobal({
+        expectedRevision: plan.globalPreview.revision,
+        content: plan.globalBefore.content,
+      })
+    } catch (error: unknown) {
+      if (!(error instanceof MemoryConflictError)) throw error
     }
   }
 

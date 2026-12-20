@@ -1,4 +1,4 @@
-/** Diagnostic, not a passing safety test: force two processes to read the same generation.
+/** Two-process write check: both writers observe the same generation, then race a commit.
  * Run with Node 24: node --experimental-transform-types scripts/check-memory-concurrency.mjs
  * Uses only a temporary memory root; no DSH profile or model calls.
  */
@@ -29,7 +29,7 @@ if (process.argv[2] === 'writer') {
       fs.writeFileSync(join(root, `ready-${writer}`), '')
       const deadline = Date.now() + 10_000
       while (!fs.existsSync(join(root, `release-${writer}`))) {
-        if (Date.now() > deadline) throw new Error('Diagnostic barrier timed out')
+        if (Date.now() > deadline) throw new Error('Barrier timed out')
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10)
       }
     }
@@ -37,6 +37,8 @@ if (process.argv[2] === 'writer') {
   }
   syncBuiltinESMExports()
   try {
+    // Both processes observe the same generation before either may commit.
+    fs.readFileSync(target)
     if (mode === 'global') await store.commitGlobal({ expectedRevision: revision, content: writer })
     else await store.commitWorkspace({ scope: store.scopeForCwd(scopeCwd), expectedRevision: revision,
       changes: [{ action: 'put', record: record(writer) }],
@@ -46,6 +48,7 @@ if (process.argv[2] === 'writer') {
     console.log(JSON.stringify({ writer, status: 'rejected', error: error.message }))
   }
 } else {
+  let failed = false
   for (const mode of ['global', 'workspace']) {
     const root = fs.mkdtempSync(join(tmpdir(), 'dsh-memory-concurrency-'))
     const children = []
@@ -83,13 +86,21 @@ if (process.argv[2] === 'writer') {
       }
       const final = mode === 'global' ? (await store.readGlobal()).content.trim()
         : (await store.readWorkspace(scope)).records.map(item => item.name)
-      const lostUpdate = outcomes.every(item => item.status === 'committed')
-        && (mode === 'global' ? final === 'writer-b' : !final.includes('writer-a'))
-      console.log(JSON.stringify({ mode, outcomes, final, lostUpdate }, null, 2))
+      const committed = outcomes.filter(item => item.status === 'committed').map(item => item.writer)
+      const finalMatches = mode === 'global'
+        ? committed.length === 1 && final === committed[0]
+        : committed.length === 1 && final.includes(committed[0]) && !final.includes(committed[0] === 'writer-a' ? 'writer-b' : 'writer-a')
+      const ok = committed.length === 1 && finalMatches
+      if (!ok) failed = true
+      console.log(JSON.stringify({ mode, outcomes, final, ok }, null, 2))
     } finally {
       for (const { child } of children) if (child.exitCode === null) child.kill()
       await Promise.all(children.map(({ done }) => done))
       fs.rmSync(root, { recursive: true, force: true })
     }
+  }
+  if (failed) {
+    console.error('concurrent writers were not serialized')
+    process.exitCode = 1
   }
 }

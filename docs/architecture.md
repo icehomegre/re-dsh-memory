@@ -56,9 +56,11 @@ Agent step                         Web Browser
 
 Global revision 是规范化后 `GLOBAL.md` UTF-8 内容的 SHA-256。Workspace revision 按文件名排序，对每个详细文件的文件名和完整 UTF-8 内容做长度前缀哈希；派生的 `MEMORY.md` 不参与 revision。
 
-Workspace commit 在同一 scope 的进程内锁中完成：读取并比较 revision，构造下一代完整 record 集合，写到 sibling staging 目录，交换当前目录，再删除 backup。Global commit 使用同目录临时文件加 rename。所有 Markdown 统一保留一个末尾换行。
+Workspace commit 在同一 scope 的进程内队列加跨进程锁文件中完成：读取并比较 revision，构造下一代完整 record 集合，写到 sibling staging 目录，交换当前目录，再删除 backup。Global commit 使用同目录临时文件加 rename。所有 Markdown 统一保留一个末尾换行。
 
-锁属于 MemoryStore 实例，不是跨进程文件锁。双进程受控交错诊断已复现 Global 与 Workspace 的 lost update：两者读到同一旧版本后分别提交，均返回成功，最后只保留后写者的变化。共享 `$DSH_HOME` 当前要求单写入进程；跨进程锁、读取一致性与 receipt 协调尚未实现。复现命令见 [development.md](development.md#多进程写入诊断)。
+写锁由 `src/file-lock.ts` 提供：在 `$DSH_HOME/memory/.locks/` 下用 `O_EXCL` 创建锁文件，持有者写入 pid/token 并定期刷新 mtime 作为心跳；等待者轮询，超时或持有者崩溃（心跳过期）后回收。Global、Workspace、review lock 与 settings 写都经过它，因此不同进程对同一 `$DSH_HOME` 的写操作串行化，过期 revision 仍由 CAS 拒绝。锁文件是本地文件系统的 advisory lock，不保证网络共享或容器挂载场景。
+
+读取不加锁：Global 读临时文件 rename 后的完整文件，Workspace 读一个完整目录；发布期间另一个进程可能看到旧一代或新一代，但不会看到半代。初始化时扫描遗留的 `<key>.backup`（恢复为当前目录）和陈旧的 `<key>.stage-<uuid>`（清理），带 15 秒宽限期以避让正在进行的发布。双进程交错验证见 [development.md](development.md#多进程写入诊断)。
 
 记录校验保留 `memory` 名称，防止详细文件 `memory.md` 与索引 `MEMORY.md` 在大小写不敏感的磁盘上互相覆盖。非法名称在生成目录前被拒绝，整个 batch 保持未提交。
 
@@ -66,13 +68,13 @@ Workspace commit 在同一 scope 的进程内锁中完成：读取并比较 revi
 
 ## Workspace identity
 
-v0.1 使用 lexical absolute cwd 作为身份输入：`path.resolve(cwd)` 后计算 SHA-256 的前 16 个十六进制字符，并以 cwd basename 的安全 slug 作为可读前缀：
+使用 lexical absolute cwd 作为身份输入：`path.resolve(cwd)` 后计算 SHA-256 的前 16 个十六进制字符，并以 cwd basename 的 slug 作为可读前缀（保留 Unicode 字母和数字，Windows 上规范盘符大小写）：
 
 ```text
 <slug>-<sha256(normalized-absolute-cwd)[0:16]>
 ```
 
-该规则不调用 `realpath`，因此 symlink 别名是不同 Workspace；目录移动也产生新 Workspace。这样不会因目录暂时不存在而改变身份，也不会在 Prompt assembly 中触发外部文件系统解析。显式迁移/合并属于后续能力。
+该规则不调用 `realpath`，因此 symlink 别名是不同 Workspace；目录移动也产生新 Workspace。这样不会因目录暂时不存在而改变身份，也不会在 Prompt assembly 中触发外部文件系统解析。显式迁移/合并属于后续能力。改名前的旧 key（basename 非 ASCII 时 slug 为 `workspace`）在对应目录仍存在时继续被 `scopeForCwd` 命中，不会丢失已有记忆。
 
 ## Agent 读取流程
 
@@ -90,7 +92,7 @@ AgentLoop assembles one step
   -> Agent uses normal read/grep/glob for selected detailed files
 ```
 
-Prompt provider 是同步 API，因此 `MemoryStore.renderContext()` 使用同步、完整文件读取。Mutation 通过 rename 发布，避免 provider 读到半个文件。格式损坏会使 assembly 显式失败，不会静默丢掉记忆。
+Prompt provider 是同步 API，因此 `MemoryStore.renderContext()` 使用同步、完整文件读取。Mutation 通过 rename 发布，避免 provider 读到半个文件。单个 Workspace 记录解析失败不会让整次读取失败：`WorkspaceMemoryView.issues` 列出坏文件名，`workspace/read` 把它们返回给设置页，index 和 prompt 只投影可读记录并附一行被忽略文件名；存在坏文件时该 Workspace 的写入会被拒绝，直到用户修复或移除该文件。
 
 ## Agent 写入流程
 

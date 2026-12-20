@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { parse, stringify } from 'yaml'
+import { withFileLock } from './file-lock.ts'
 import type { ConsolidationWorkerConfig } from './consolidation-worker.ts'
 import type {
   ConsolidationModelCatalogResponse,
@@ -53,24 +54,26 @@ export class ConsolidationSettingsStore {
     return { ...settings, revision: settingsRevision(settings) }
   }
 
-  commit(input: {
+  async commit(input: {
     expectedRevision: MemoryRevision
     selection: ConsolidationModelSelection
     debugEnabled: boolean
-  }): { status: 'committed'; revision: MemoryRevision } | { status: 'conflict'; currentRevision: MemoryRevision } {
-    const current = this.read()
-    if (current.revision !== input.expectedRevision) {
-      return { status: 'conflict', currentRevision: current.revision }
-    }
-    const settings = {
-      selection: validateSelection(input.selection),
-      debugEnabled: validateDebugEnabled(input.debugEnabled),
-    }
-    mkdirSync(dirname(this.path), { recursive: true })
-    const temporary = `${this.path}.tmp-${process.pid}-${randomUUID()}`
-    writeFileSync(temporary, serializeSettings(settings), { encoding: 'utf8', mode: 0o600 })
-    renameSync(temporary, this.path)
-    return { status: 'committed', revision: settingsRevision(settings) }
+  }): Promise<{ status: 'committed'; revision: MemoryRevision } | { status: 'conflict'; currentRevision: MemoryRevision }> {
+    return withFileLock(join(dirname(this.path), '.locks', 'settings.lock'), async () => {
+      const current = this.read()
+      if (current.revision !== input.expectedRevision) {
+        return { status: 'conflict', currentRevision: current.revision }
+      }
+      const settings = {
+        selection: validateSelection(input.selection),
+        debugEnabled: validateDebugEnabled(input.debugEnabled),
+      }
+      mkdirSync(dirname(this.path), { recursive: true })
+      const temporary = `${this.path}.tmp-${process.pid}-${randomUUID()}`
+      writeFileSync(temporary, serializeSettings(settings), { encoding: 'utf8', mode: 0o600 })
+      renameSync(temporary, this.path)
+      return { status: 'committed', revision: settingsRevision(settings) }
+    })
   }
 }
 

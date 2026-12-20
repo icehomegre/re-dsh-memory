@@ -5,15 +5,19 @@ import {
   filterWorkspaceDrafts,
   formatSessionCreatedAt,
   groupSessionsByWorkspace,
+  isGlobalDirty,
+  mergeGlobalDraft,
   memoryButtonDisabledStyle,
   memoryButtonHoverStyles,
   memoryButtonPressedStyle,
   memorySectionStyles,
+  normalizeGlobalDraft,
   sessionIsConsolidated,
   workspaceDraftIssue,
   type WorkspaceDraftRecord,
 } from '../src/client/MemorySection.tsx'
 import { en, zh } from '../src/client/locales.ts'
+import { MEMORY_DESCRIPTION_MAX_CHARS } from '../src/memory-limits.ts'
 import type { SessionSummary, WorkspaceId } from '../src/protocol.ts'
 
 describe('Browser locale integration', () => {
@@ -196,7 +200,8 @@ describe('Memory Workspace Browser API', () => {
                 displayName: 'dsh-memory',
                 revision: 'sha256:read',
                 recordCount: 1,
-                index: '- [browser-contract](browser-contract.md)',
+                index: '- browser-contract — Browser parses Host values.',
+                issues: [],
                 records: [{
                   name: 'browser-contract',
                   description: 'Browser parses Host values.',
@@ -397,6 +402,10 @@ describe('Workspace draft batching', () => {
     expect(workspaceDraftIssue(untouched)).toBeUndefined()
     expect(workspaceDraftIssue([...untouched, { ...untouched[0]!, draftId: 'duplicate' }])).toBe('duplicate-name')
     expect(workspaceDraftIssue([{ ...untouched[0]!, name: '../escape' }])).toBe('name')
+    expect(workspaceDraftIssue([{ ...untouched[0]!, description: 'a'.repeat(MEMORY_DESCRIPTION_MAX_CHARS + 1) }]))
+      .toBe('description-length')
+    expect(workspaceDraftIssue([{ ...untouched[0]!, description: 'a'.repeat(MEMORY_DESCRIPTION_MAX_CHARS) }]))
+      .toBeUndefined()
   })
 })
 
@@ -431,5 +440,24 @@ describe('Workspace draft filtering', () => {
     expect(filterWorkspaceDrafts(drafts, 'reference windows').map(draft => draft.name)).toEqual(['arcaea'])
     expect(filterWorkspaceDrafts(drafts, 'score').map(draft => draft.name)).toEqual(['arcaea'])
     expect(filterWorkspaceDrafts(drafts, 'missing')).toEqual([])
+  })
+})
+
+describe('Global draft protection', () => {
+  const saved = { content: '# Global Memory\n\n- Rule.\n', revision: 'sha256:saved' as never }
+
+  it('treats trailing-newline-only differences as clean and real edits as dirty', () => {
+    expect(normalizeGlobalDraft('# Global Memory\n\n- Rule.\n\n')).toBe(saved.content)
+    expect(isGlobalDirty(saved, '# Global Memory\n\n- Rule.')).toBe(false)
+    expect(isGlobalDirty(saved, '# Global Memory\n\n- Edited rule.\n')).toBe(true)
+    expect(isGlobalDirty(undefined, 'draft')).toBe(false)
+  })
+
+  it('keeps unsaved edits across a refresh, but adopts the new server copy when clean', () => {
+    const next = { content: '# Global Memory\n\n- Changed elsewhere.\n', revision: 'sha256:next' as never }
+    expect(mergeGlobalDraft(saved, '# Global Memory\n\n- Edited rule.\n', next))
+      .toBe('# Global Memory\n\n- Edited rule.\n')
+    expect(mergeGlobalDraft(saved, saved.content, next)).toBe(next.content)
+    expect(mergeGlobalDraft(undefined, 'anything', next)).toBe(next.content)
   })
 })

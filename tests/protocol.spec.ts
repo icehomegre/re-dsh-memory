@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MEMORY_DESCRIPTION_MAX_CHARS } from '../src/memory-limits.ts'
 import {
   parseEmptyPayload,
   parseGlobalMemoryView,
@@ -58,7 +59,8 @@ describe('Memory RPC protocol', () => {
       displayName: 'dsh-memory',
       revision: 'sha256:abc',
       recordCount: 1,
-      index: '- [project-rule](project-rule.md)',
+      index: '- project-rule — One project rule.',
+      issues: [],
       records: [{
         name: 'project-rule',
         description: 'One project rule.',
@@ -160,6 +162,7 @@ describe('Memory RPC protocol', () => {
       revision: 'sha256:abc',
       recordCount: 2,
       index: '',
+      issues: [],
       records: [],
     })).toThrow(/match/)
     expect(() => parseWorkspaceCommitPayload({
@@ -185,6 +188,16 @@ describe('Memory RPC protocol', () => {
         content: 'Unsafe.\n',
       } }],
     })).toThrow(/kebab-case/)
+    expect(() => parseWorkspaceCommitPayload({
+      workspaceId: WORKSPACE_ID,
+      expectedRevision: 'sha256:abc',
+      changes: [{ action: 'put', record: {
+        name: 'long-description',
+        description: 'a'.repeat(MEMORY_DESCRIPTION_MAX_CHARS + 1),
+        type: 'project',
+        content: 'Body.',
+      } }],
+    })).toThrow(/at most 240/)
     expect(() => parseWorkspaceCommitResponse({ status: 'committed', revision: 'sha256:new', path: '/tmp' }))
       .toThrow(/exactly/)
     expect(() => parseSessionListResponse({ available: false, sessions: [{ sessionId: 'hidden' }] })).toThrow(/empty/)

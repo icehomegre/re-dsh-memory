@@ -115,6 +115,12 @@ export class SessionConsolidator {
       this.store.readWorkspace(scope),
     ])
     signal?.throwIfAborted()
+    if ((workspace.issues?.length ?? 0) > 0) {
+      throw new SessionConsolidationError(
+        'workspace-unavailable',
+        `Workspace has unreadable memory files: ${workspace.issues!.map(issue => issue.file).join(', ')}`,
+      )
+    }
     const second = stableReobservation(await this.persistence.listSnapshots(signal), sessionId)
     signal?.throwIfAborted()
     this.assertNotArchived(sessionId)

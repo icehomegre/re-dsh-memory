@@ -22,12 +22,12 @@ function setup(): { root: string; store: ConsolidationSettingsStore } {
 }
 
 describe('ConsolidationSettingsStore', () => {
-  it('persists one CAS-checked model selection without credentials', () => {
+  it('persists one CAS-checked model selection without credentials', async () => {
     const { store } = setup()
     const initial = store.read()
     expect(initial.selection).toEqual({ provider: 'default', model: 'cheap' })
     expect(initial.debugEnabled).toBe(false)
-    const committed = store.commit({
+    const committed = await store.commit({
       expectedRevision: initial.revision,
       selection: { provider: 'openai', model: 'gpt-small' },
       debugEnabled: true,
@@ -36,7 +36,7 @@ describe('ConsolidationSettingsStore', () => {
     expect(store.read().selection).toEqual({ provider: 'openai', model: 'gpt-small' })
     expect(store.read().debugEnabled).toBe(true)
     expect(readFileSync(store.path, 'utf8')).toBe('format: 2\nprovider: openai\nmodel: gpt-small\ndebug: true\n')
-    expect(store.commit({
+    expect(await store.commit({
       expectedRevision: initial.revision,
       selection: { provider: 'other', model: 'other' },
       debugEnabled: false,

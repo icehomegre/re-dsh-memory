@@ -133,7 +133,7 @@ export class SessionConsolidationRunner {
         this.receipts.write(receipt)
         return { outcome: state, recovered: false, receipt }
       }
-    })
+    }, signal)
   }
 
   private recoverPending(
@@ -158,7 +158,7 @@ export class SessionConsolidationRunner {
       const workspace = await this.memory.readWorkspace(target)
       const plan = await this.replay.loadRecoveryPlan(attempt.workerSessionId, receipt, workspace, signal)
       return this.commits.recoverReceiptWithinReviewLock(receipt, target, plan)
-    })
+    }, signal)
   }
 }
 

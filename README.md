@@ -136,6 +136,7 @@ dsh plugin --profile web add "link:$PWD"
 $DSH_HOME/memory/
 ├── GLOBAL.md
 ├── settings.yml
+├── .locks/                             # 短时跨进程写锁文件
 ├── consolidator-workspace/             # 内部整理 Session 的专属 cwd
 ├── debug/<review-id>/attempt-<n>.jsonl # 仅在用户开启 Debug 后写入
 ├── reviews/<review-id>.md
@@ -149,7 +150,7 @@ $DSH_HOME/memory/
 - Debug 默认关闭，不记录对话证据、记忆正文、模型提议正文或 API key；
 - `MEMORY.md` 是可重建索引，详细 Markdown 文件才是 Workspace 权威数据。
 
-当前并发保护限于同一个 MemoryStore 实例。请让一个 DSH 进程负责同一 `$DSH_HOME` 的记忆写入；多个独立进程共享目录并发写入仍可能覆盖彼此的修改。
+写入（Global、Workspace、receipt、settings）通过 `.locks/` 下的锁文件跨进程串行化，各 scope 的 revision CAS 仍会拒绝过期写入；读取不加锁，依赖整目录或整文件的 rename 发布。中断发布遗留的 `<workspace-key>.backup` 与陈旧 `.stage-*` 目录会在下次初始化时恢复或清理。锁文件基于本地文件系统的 advisory lock，网络共享目录或容器挂载不保证语义，仍建议同一 `$DSH_HOME` 只由主要的一个 DSH 进程写入。
 
 “本地优先”指权威记忆保存在本机，并不表示所有模型处理都离线完成。正常 Agent 请求会把当前可见的记忆上下文发送给该 Agent 使用的模型；手动 Session 整理会把筛选后的对话内容、Global 记忆和当前 Workspace 记忆发送给设置页选择的模型服务商。请根据所用服务商的隐私政策决定是否启用相关功能。
 

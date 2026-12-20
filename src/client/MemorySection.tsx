@@ -1,6 +1,6 @@
 /** Settings section for Global Memory, Workspace Memory, Session Consolidation, and preferences. */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   GlobalMemoryView,
   GlobalReplaceResponse,
@@ -22,6 +22,7 @@ import type {
   WorkspaceReadResponse,
 } from '../protocol.ts'
 import type { MemoryLocaleKey, MemoryTranslate } from './locales.ts'
+import { MEMORY_DESCRIPTION_MAX_CHARS } from '../memory-limits.ts'
 
 /** Host operations used by the Settings component. */
 export interface MemoryApi {
@@ -62,7 +63,7 @@ export interface WorkspaceDraftRecord extends WorkspaceRecordView {
   readonly originalName?: string
 }
 
-export type WorkspaceDraftIssue = 'name' | 'duplicate-name' | 'description' | 'content'
+export type WorkspaceDraftIssue = 'name' | 'duplicate-name' | 'description' | 'description-length' | 'content'
 
 export interface SessionWorkspaceGroup {
   readonly key: string
@@ -173,6 +174,7 @@ export function workspaceDraftIssue(drafts: readonly WorkspaceDraftRecord[]): Wo
     if (names.has(draft.name)) return 'duplicate-name'
     names.add(draft.name)
     if (draft.description.trim() === '' || /[\r\n]/u.test(draft.description)) return 'description'
+    if (Array.from(draft.description).length > MEMORY_DESCRIPTION_MAX_CHARS) return 'description-length'
     if (draft.content.trim() === '') return 'content'
   }
 }
@@ -188,6 +190,25 @@ export function filterWorkspaceDrafts(
     const haystack = `${draft.name}\n${draft.description}\n${draft.type}\n${draft.content}`.toLowerCase()
     return terms.every(term => haystack.includes(term))
   })
+}
+
+/** Normalize a Global draft the same way the Host does before comparing. */
+export function normalizeGlobalDraft(value: string): string {
+  return `${value.replace(/[\r\n]+$/u, '')}\n`
+}
+
+/** Whether the Global editor holds edits that differ from the saved document. */
+export function isGlobalDirty(global: GlobalMemoryView | undefined, draft: string): boolean {
+  return global !== undefined && normalizeGlobalDraft(draft) !== global.content
+}
+
+/** Keep unsaved Global edits when a refresh loads a different server revision. */
+export function mergeGlobalDraft(
+  previous: GlobalMemoryView | undefined,
+  draft: string,
+  next: GlobalMemoryView,
+): string {
+  return previous !== undefined && normalizeGlobalDraft(draft) !== previous.content ? draft : next.content
 }
 
 /** Group newest-first Session summaries by opaque Workspace identity, preserving an unassigned bucket. */
@@ -240,9 +261,12 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
   const [modelName, setModelName] = useState('')
   const [debugEnabled, setDebugEnabled] = useState(false)
   const [error, setError] = useState<ErrorState>()
+  const globalRef = useRef<GlobalMemoryView | undefined>(undefined)
+  const globalDirty = isGlobalDirty(global, draft)
   const workspaceChanges = workspace === undefined ? [] : buildWorkspaceChanges(workspace.records, workspaceDrafts)
   const workspaceDirty = workspaceChanges.length > 0
   const draftIssue = workspaceDraftIssue(workspaceDrafts)
+  const workspaceIssues = workspace?.issues ?? []
   const visibleWorkspaceDrafts = filterWorkspaceDrafts(workspaceDrafts, workspaceQuery)
   const sessionWorkspaceGroups = groupSessionsByWorkspace(sessions?.sessions ?? [])
   const selectedSessionWorkspace = sessionWorkspaceGroups.find(group => group.key === selectedSessionWorkspaceKey)
@@ -263,9 +287,11 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
         props.api.status(signal),
         props.api.readGlobal(signal),
       ])
+      const previousGlobal = globalRef.current
       setStatus(nextStatus)
       setGlobal(nextGlobal)
-      setDraft(nextGlobal.content)
+      globalRef.current = nextGlobal
+      setDraft(current => mergeGlobalDraft(previousGlobal, current, nextGlobal))
     } catch (cause: unknown) {
       if (!signal?.aborted) setError({ kind: 'message', value: cause instanceof Error ? cause.message : String(cause) })
     } finally {
@@ -496,7 +522,9 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
         <MemoryButton
           type="button"
           style={memorySectionStyles.button}
-          disabled={busy || workspaceBusy || sessionBusy || modelBusy || (tab === 'workspaces' && workspaceDirty)}
+          disabled={busy || workspaceBusy || sessionBusy || modelBusy
+            || (tab === 'workspaces' && workspaceDirty)
+            || (tab === 'global' && globalDirty)}
           onClick={() => { void refreshVisible() }}
         >
           {t('refresh')}
@@ -548,7 +576,18 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
             onChange={event => { setDraft(event.target.value) }}
           />
           <div style={memorySectionStyles.actions}>
-            <MemoryButton variant="primary" type="button" style={memorySectionStyles.primaryButton} disabled={busy || global === undefined} onClick={() => { void save() }}>
+            {globalDirty ? <span style={memorySectionStyles.muted}>{t('unsavedChanges')}</span> : null}
+            {globalDirty ? (
+              <MemoryButton
+                type="button"
+                style={memorySectionStyles.button}
+                disabled={busy || global === undefined}
+                onClick={() => { setDraft(global?.content ?? '') }}
+              >
+                {t('discardChanges')}
+              </MemoryButton>
+            ) : null}
+            <MemoryButton variant="primary" type="button" style={memorySectionStyles.primaryButton} disabled={busy || global === undefined || !globalDirty} onClick={() => { void save() }}>
               {t('saveGlobal')}
             </MemoryButton>
           </div>
@@ -586,6 +625,16 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
                   <h3 style={memorySectionStyles.workspaceTitle}>{workspace.displayName}</h3>
                   <span style={memorySectionStyles.muted}>{t('recordCount', { count: workspaceDrafts.length })}</span>
                 </header>
+                {workspaceIssues.length === 0 ? null : (
+                  <section role="alert" style={memorySectionStyles.validation}>
+                    <strong>{t('workspaceIssues', { count: workspaceIssues.length })}</strong>
+                    {workspaceIssues.map(issue => (
+                      <p key={issue.file} style={{ margin: '6px 0 0' }}>
+                        <code>{issue.file}</code> {issue.message}
+                      </p>
+                    ))}
+                  </section>
+                )}
                 <section>
                   <h4>{t('workspaceIndex')}</h4>
                   <pre style={memorySectionStyles.workspaceIndex}>{workspace.index}</pre>
@@ -624,7 +673,10 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
                           ? 'workspaceDuplicateName'
                           : draftIssue === 'description'
                             ? 'workspaceInvalidDescription'
-                            : 'workspaceInvalidContent')}
+                            : draftIssue === 'description-length'
+                              ? 'workspaceDescriptionTooLong'
+                              : 'workspaceInvalidContent',
+                      { max: MEMORY_DESCRIPTION_MAX_CHARS })}
                     </p>
                   )}
                   {workspaceDrafts.length === 0 ? <p style={memorySectionStyles.muted}>{t('workspaceNoRecords')}</p> : null}
@@ -669,10 +721,11 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
                         </div>
                         <label style={memorySectionStyles.field}>
                           <span>{t('recordDescription')}</span>
-                          <input
-                            style={memorySectionStyles.input}
-                            value={record.description}
-                            disabled={workspaceBusy}
+                            <input
+                              style={memorySectionStyles.input}
+                              value={record.description}
+                              maxLength={MEMORY_DESCRIPTION_MAX_CHARS}
+                              disabled={workspaceBusy}
                             onChange={event => { updateWorkspaceDraft(record.draftId, { description: event.target.value }) }}
                           />
                         </label>
@@ -697,7 +750,7 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
                       type="button"
                       variant="primary"
                       style={memorySectionStyles.primaryButton}
-                      disabled={workspaceBusy || !workspaceDirty || draftIssue !== undefined}
+                      disabled={workspaceBusy || !workspaceDirty || draftIssue !== undefined || workspaceIssues.length > 0}
                       onClick={() => { void saveWorkspace() }}
                     >
                       {t('saveWorkspace')}

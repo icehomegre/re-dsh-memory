@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -196,5 +196,20 @@ describe('SessionConsolidator input preparation', () => {
       async inspect() { return inspection('/work/other') },
     }, { get() { return undefined } })
     await expect(mismatch.prepare('source-session')).rejects.toMatchObject({ code: 'inspection-mismatch' })
+  })
+
+  it('refuses to prepare a review when the Workspace has unreadable memory files', async () => {
+    const store = createStore()
+    const scope = store.scopeForCwd('/work/project-alpha')
+    mkdirSync(scope.directory, { recursive: true })
+    writeFileSync(join(scope.directory, 'broken.md'), 'not a frontmatter document\n', 'utf8')
+    const consolidator = new SessionConsolidator(store, {
+      async listSnapshots() { return [snapshot()] },
+      async inspect() { return inspection() },
+    }, { get() { return undefined } })
+    await expect(consolidator.prepare('source-session')).rejects.toMatchObject({
+      code: 'workspace-unavailable',
+      message: expect.stringContaining('broken.md'),
+    })
   })
 })

@@ -41,9 +41,9 @@ pnpm run build
 node --experimental-transform-types scripts/check-memory-concurrency.mjs
 ```
 
-脚本创建临时记忆目录和两个独立子进程，在真实文件读取之后插入测试屏障，让两个写入者都拿到同一旧版本，再按顺序放行提交。当前 Global、Workspace 都会输出 `lostUpdate: true`。这是已知缺陷的诊断，不是安全性测试通过；退出码 0 只代表诊断正常执行。脚本退出时清理临时目录，不读取用户 DSH 配置、不调用模型。
+脚本创建临时记忆目录和两个独立子进程，在真实文件读取之后插入测试屏障，让两个写入者都拿到同一旧版本，再按顺序放行提交。Global 与 Workspace 都应只有一个写入者提交成功、另一个收到 revision 冲突，且落盘内容等于成功者；否则脚本以非零退出码报告 `ok: false`。脚本退出时清理临时目录，不读取用户 DSH 配置、不调用模型。
 
-后续修复需证明旧版本最多一个提交成功，并覆盖读取与目录交换并发、锁持有进程异常退出、receipt/settings 协调；目前应使用单写入进程。
+单测另覆盖：跨 Store 实例等待锁文件、持有者异常退出后的过期锁回收、receipt 跨实例 review lock、坏记录/坏 receipt 容错、`.backup` 恢复与陈旧 staging 清理、双作用域提交冲突回滚。锁文件是 advisory lock，网络共享目录不在保证范围。
 
 ### Web 安装
 
@@ -56,7 +56,11 @@ node scripts/check-dsh-compat.mjs
 node scripts/check-dsh-compat.mjs /absolute/path/to/dsh
 ```
 
-分别用 `0.2.2-rc.5` 和 `0.3.0-rc.2` 执行。脚本使用临时 `DSH_HOME` 和随机回环端口，链接本仓库及测试夹具，验证配置、启动清单、Client 资源、热/冷标题与整理资格。离线模型只接受 `memory_review_propose`，返回 `no-change`；worker 释放后使用只读持久化句柄回放提案，不调用外部模型。测试夹具不随 npm 包发布。
+需要走 Electron-as-Node 启动桌面版内置 CLI 时，设置 `ELECTRON_RUN_AS_NODE=1`，并把 `DSH_MEMORY_COMPAT_LAUNCHER` 设为 JSON 数组（`[可执行文件, ...前置参数]`，例如 `[exe, "--expose-internals", "<DSH_INSTALL_DIR>/lib/bin.js"]`）。
+
+脚本使用临时 `DSH_HOME` 和随机回环端口，链接本仓库及测试夹具，验证配置、启动清单、Client 资源、热/冷标题、整理资格与 worker 回放。离线模型只接受 `memory_review_propose`，返回 `no-change`；标题投影可能稍晚就绪，脚本会轮询最多 5 秒。DSH 0.3 的 CUA 插件会给每个 Agent 加入 `cua_run_code`，`tools.restrict()` 挡不住它，因此 worker 另注册 guard：除 `memory_review_propose` 外全部工具拒绝执行。测试夹具不随 npm 包发布。
+
+`.github/workflows/compat.yml` 每周一和手动触发时在 Ubuntu 上安装 `@deepseek-ai/dsh@0.3.0-rc.4` 跑这套冒烟；`.github/workflows/ci.yml` 在 `main` 与 `re-dsh-memory` 分支的 push 上跑 `pnpm run check`。
 
 单独验证旧版 Connection 兼容补丁（需要已安装依赖的 DSH 0.2.2 源码仓库；不读取用户 profile、不调用模型）：
 

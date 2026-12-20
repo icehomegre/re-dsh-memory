@@ -23,7 +23,7 @@
 
 ## M1：Workspace 管理
 
-维护优先级：已修复 `memory` 保留名称冲突；双进程诊断已确认共享目录写入可能丢更新。下一步可靠性修复需覆盖跨进程写锁、读取一致性、receipt/settings 并发与崩溃恢复，不能只扩大实例内锁的声明范围。
+维护优先级：已修复 `memory` 保留名称冲突。跨进程写锁（lock 文件 + 心跳/过期回收）、receipt/settings 写串行化、初始化时的 `.backup`/`.stage-*` 恢复清理、双作用域提交冲突回滚、坏记录/坏 receipt 容错均已完成，见 [architecture.md](architecture.md#memorystore) 与 [development.md](development.md#多进程写入诊断)。仍需注意：读取不加锁，网络文件系统或非协作写入不受保护。
 
 状态：实现完成并通过真实 Web 编辑/冲突验证，发布前 GIF 待补。它把已有 Store 能力完整暴露给用户，也为 Session 整理提供可观察、可修正的目标数据。
 

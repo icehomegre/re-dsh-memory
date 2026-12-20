@@ -1,12 +1,26 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
+import { acquireFileLock } from '../src/file-lock.ts'
+import { MEMORY_DESCRIPTION_MAX_CHARS, MEMORY_INDEX_DESCRIPTION_MAX_CHARS } from '../src/memory-limits.ts'
 import {
   MarkdownMemoryStore,
   MemoryConflictError,
   MemoryValidationError,
+  memoryLockPath,
+  renderIndexDescription,
 } from '../src/memory-store.ts'
 
 const roots: string[] = []
@@ -100,7 +114,8 @@ describe('MarkdownMemoryStore', () => {
     const view = await memory.readWorkspace(scope)
     expect(view.revision).toBe(committed.revision)
     expect(view.records).toHaveLength(1)
-    expect(view.index).toContain('[review-before-publish](review-before-publish.md)')
+    expect(view.index.startsWith('<!-- Gen by re-dsh-memory. Do not edit directly. -->\n')).toBe(true)
+    expect(view.index).toContain('- review-before-publish — ')
     expect(readFileSync(join(scope.directory, 'MEMORY.md'), 'utf8')).toBe(view.index)
     expect(readFileSync(join(scope.directory, 'review-before-publish.md'), 'utf8')).toContain('type: feedback')
   })
@@ -266,5 +281,190 @@ describe('MarkdownMemoryStore', () => {
     expect(memory.renderContext()).not.toContain('### Current Workspace Memory Index')
     expect(memory.renderContext()).not.toContain('Revision:')
     expect(memory.renderContext()).not.toContain('sha256:')
+  })
+
+  it('waits for a foreign lock file before committing Global or Workspace memory', async () => {
+    const memory = store()
+    memory.initialize()
+    const scope = memory.scopeForCwd('/work/locked')
+    for (const kind of ['global', 'workspace'] as const) {
+      const initial = kind === 'global' ? await memory.readGlobal() : await memory.readWorkspace(scope)
+      const lockKey = kind === 'global' ? 'global' : `workspace:${scope.key}`
+      const release = await acquireFileLock(memoryLockPath(memory.root, lockKey), { staleMs: 60_000 })
+      let settled = false
+      const pending = kind === 'global'
+        ? memory.commitGlobal({ expectedRevision: initial.revision, content: 'locked global' })
+        : memory.commitWorkspace({
+          scope,
+          expectedRevision: initial.revision,
+          changes: [{ action: 'put', record: {
+            name: 'locked-record', description: 'Locked.', type: 'project', content: 'Locked.',
+          } }],
+        })
+      const observed = pending.then(() => { settled = true })
+      await new Promise(resolveDone => setTimeout(resolveDone, 80))
+      expect(settled).toBe(false)
+      release()
+      await observed
+    }
+  })
+
+  it('skips unreadable record files, reports them, and blocks writes until they are fixed', async () => {
+    const memory = store()
+    memory.initialize()
+    const scope = memory.scopeForCwd('/work/broken-record')
+    const empty = await memory.readWorkspace(scope)
+    await memory.commitWorkspace({
+      scope,
+      expectedRevision: empty.revision,
+      changes: [{ action: 'put', record: {
+        name: 'good-record', description: 'Still readable.', type: 'project', content: 'Good.',
+      } }],
+    })
+    const brokenPath = join(scope.directory, 'broken-record.md')
+    writeFileSync(brokenPath, 'not a frontmatter document\n', 'utf8')
+
+    const view = await memory.readWorkspace(scope)
+    expect(view.records.map(record => record.name)).toEqual(['good-record'])
+    expect(view.issues).toMatchObject([{ file: 'broken-record.md' }])
+    expect(view.index).not.toContain('broken-record')
+    expect(memory.listWorkspaces().workspaces[0]).toMatchObject({ displayName: 'broken-record', recordCount: 1 })
+    expect(memory.renderContext(scope.cwd)).toContain('Unreadable memory files (ignored): broken-record.md')
+    await expect(memory.commitWorkspace({
+      scope,
+      expectedRevision: view.revision,
+      changes: [{ action: 'put', record: {
+        name: 'next-record', description: 'Blocked while a file is unreadable.', type: 'project', content: 'Blocked.',
+      } }],
+    })).rejects.toThrow(/unreadable memory files/)
+
+    rmSync(brokenPath)
+    const fixed = await memory.readWorkspace(scope)
+    expect(fixed.issues).toBeUndefined()
+    await expect(memory.commitWorkspace({
+      scope,
+      expectedRevision: fixed.revision,
+      changes: [{ action: 'put', record: {
+        name: 'next-record', description: 'Allowed after the fix.', type: 'project', content: 'Allowed.',
+      } }],
+    })).resolves.toMatchObject({ operation: 'create' })
+  })
+
+  it('tolerates a UTF-8 BOM in a memory record', async () => {
+    const memory = store()
+    memory.initialize()
+    const scope = memory.scopeForCwd('/work/bom-record')
+    const empty = await memory.readWorkspace(scope)
+    await memory.commitWorkspace({
+      scope,
+      expectedRevision: empty.revision,
+      changes: [{ action: 'put', record: {
+        name: 'bom-record', description: 'Edited by another editor.', type: 'reference', content: 'Body.',
+      } }],
+    })
+    const path = join(scope.directory, 'bom-record.md')
+    writeFileSync(path, `\uFEFF${readFileSync(path, 'utf8')}`, 'utf8')
+    const view = await memory.readWorkspace(scope)
+    expect(view.records.map(record => record.name)).toEqual(['bom-record'])
+    expect(view.issues).toBeUndefined()
+  })
+
+  it('truncates long index descriptions while rejecting stored descriptions over the limit', async () => {
+    expect(renderIndexDescription('a'.repeat(MEMORY_INDEX_DESCRIPTION_MAX_CHARS))).toBe('a'.repeat(MEMORY_INDEX_DESCRIPTION_MAX_CHARS))
+    expect(renderIndexDescription('a'.repeat(MEMORY_INDEX_DESCRIPTION_MAX_CHARS + 1)))
+      .toBe(`${'a'.repeat(MEMORY_INDEX_DESCRIPTION_MAX_CHARS)}…`)
+
+    const memory = store()
+    memory.initialize()
+    const scope = memory.scopeForCwd('/work/description-limits')
+    const empty = await memory.readWorkspace(scope)
+    const description = '一'.repeat(MEMORY_INDEX_DESCRIPTION_MAX_CHARS + 5)
+    await memory.commitWorkspace({
+      scope,
+      expectedRevision: empty.revision,
+      changes: [{ action: 'put', record: {
+        name: 'long-description', description, type: 'project', content: 'Body.',
+      } }],
+    })
+    const view = await memory.readWorkspace(scope)
+    expect(view.records[0]?.description).toBe(description)
+    expect(view.index).toContain(`- long-description — ${'一'.repeat(MEMORY_INDEX_DESCRIPTION_MAX_CHARS)}…`)
+    expect(view.index).not.toContain(description)
+
+    await expect(memory.commitWorkspace({
+      scope,
+      expectedRevision: view.revision,
+      changes: [{ action: 'put', record: {
+        name: 'too-long',
+        description: 'a'.repeat(MEMORY_DESCRIPTION_MAX_CHARS + 1),
+        type: 'project',
+        content: 'Body.',
+      } }],
+    })).rejects.toThrow(/at most 240 characters/)
+
+    await expect(memory.commitWorkspace({
+      scope,
+      expectedRevision: view.revision,
+      changes: [{ action: 'put', record: {
+        name: 'at-limit',
+        description: 'a'.repeat(MEMORY_DESCRIPTION_MAX_CHARS),
+        type: 'project',
+        content: 'Body.',
+      } }],
+    })).resolves.toMatchObject({ operation: 'create' })
+  })
+
+  it('restores a backup directory and cleans stale staging from an interrupted publish', async () => {
+    const memory = store()
+    memory.initialize()
+    const scope = memory.scopeForCwd('/work/crash-recovery')
+    const empty = await memory.readWorkspace(scope)
+    await memory.commitWorkspace({
+      scope,
+      expectedRevision: empty.revision,
+      changes: [{ action: 'put', record: {
+        name: 'survivor', description: 'Survives the crash.', type: 'project', content: 'Still here.',
+      } }],
+    })
+    renameSync(scope.directory, `${scope.directory}.backup`)
+    const old = new Date(Date.now() - 60_000)
+    utimesSync(`${scope.directory}.backup`, old, old)
+    const staleStage = `${scope.directory}.stage-${randomUUID()}`
+    const freshStage = `${scope.directory}.stage-${randomUUID()}`
+    mkdirSync(staleStage)
+    mkdirSync(freshStage)
+    utimesSync(staleStage, old, old)
+
+    const recovered = new MarkdownMemoryStore(new Context(), memory.root)
+    recovered.initialize()
+
+    expect(existsSync(scope.directory)).toBe(true)
+    expect(existsSync(`${scope.directory}.backup`)).toBe(false)
+    expect(existsSync(staleStage)).toBe(false)
+    expect(existsSync(freshStage)).toBe(true)
+    expect(recovered.listWorkspaces().workspaces).toMatchObject([{ displayName: 'crash-recovery', recordCount: 1 }])
+    expect((await recovered.readWorkspace(scope)).records.map(record => record.name)).toEqual(['survivor'])
+  })
+
+  it('derives readable names from non-ASCII folders and keeps legacy keys reachable', () => {
+    const memory = store()
+    memory.initialize()
+    const scope = memory.scopeForCwd('/work/数学笔记')
+    expect(scope.key.startsWith('数学笔记-')).toBe(true)
+    expect(memory.workspaceReferenceForCwd('/work/数学笔记').displayName).toBe('数学笔记')
+
+    const legacyCwd = memory.scopeForCwd('/work/化学笔记').cwd
+    const legacyKey = `workspace-${createHash('sha256').update(legacyCwd).digest('hex').slice(0, 16)}`
+    mkdirSync(join(memory.root, 'workspaces', legacyKey), { recursive: true })
+    expect(memory.scopeForCwd('/work/化学笔记').key).toBe(legacyKey)
+  })
+
+  it.skipIf(process.platform !== 'win32')('treats Windows drive-letter case as one Workspace identity', () => {
+    const memory = store()
+    memory.initialize()
+    const upper = memory.scopeForCwd('D:\\Work\\DriveCase')
+    const lower = memory.scopeForCwd('d:\\Work\\DriveCase')
+    expect(lower.key).toBe(upper.key)
+    expect(lower.cwd).toBe(upper.cwd)
   })
 })

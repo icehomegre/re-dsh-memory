@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - re-dsh-memory
   pull_request:
 
 permissions:
