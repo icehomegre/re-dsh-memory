@@ -1,2 +1,4 @@
+allowBuilds:
+  esbuild: true
 # DSH supplies the Host modules. Do not install a second runtime for link: builds.
 autoInstallPeers: false

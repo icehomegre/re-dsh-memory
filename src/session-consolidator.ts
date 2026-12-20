@@ -1,6 +1,7 @@
 /** Stable-input preparation for one Session consolidation review. */
 
 import { createHash } from 'node:crypto'
+import { resolve } from 'node:path'
 import type {
   MemoryAgentRegistry,
   MemorySessionInspection,
@@ -163,7 +164,8 @@ export class SessionConsolidator {
     assertNotLive(this.agents, input.source.sessionId)
     if (snapshot.revision !== input.source.revision
       || snapshot.header.createdAt !== input.source.createdAt
-      || snapshot.header.cwd !== input.workspace.scope.cwd) {
+      || snapshot.header.cwd === undefined
+      || resolve(snapshot.header.cwd) !== input.workspace.scope.cwd) {
       throw new SessionConsolidationError(
         'unstable',
         `Session "${input.source.sessionId}" changed before consolidation commit`,
