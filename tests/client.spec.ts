@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { apply, inject, type BrowserContext } from '../src/client/index.ts'
 import {
   buildWorkspaceChanges,
+  filterWorkspaceDrafts,
   formatSessionCreatedAt,
   groupSessionsByWorkspace,
   memoryButtonDisabledStyle,
@@ -396,5 +397,39 @@ describe('Workspace draft batching', () => {
     expect(workspaceDraftIssue(untouched)).toBeUndefined()
     expect(workspaceDraftIssue([...untouched, { ...untouched[0]!, draftId: 'duplicate' }])).toBe('duplicate-name')
     expect(workspaceDraftIssue([{ ...untouched[0]!, name: '../escape' }])).toBe('name')
+  })
+})
+
+describe('Workspace draft filtering', () => {
+  const drafts: WorkspaceDraftRecord[] = [
+    {
+      draftId: 'existing:deploy',
+      originalName: 'deploy',
+      name: 'deploy',
+      description: 'Release checklist',
+      type: 'feedback',
+      content: 'Check the rollback plan.',
+    },
+    {
+      draftId: 'existing:arcaea',
+      originalName: 'arcaea',
+      name: 'arcaea',
+      description: 'Score tool',
+      type: 'reference',
+      content: 'Runs on Windows.',
+    },
+  ]
+
+  it('returns a fresh list containing every draft for an empty or whitespace query', () => {
+    expect(filterWorkspaceDrafts(drafts, '')).toEqual(drafts)
+    expect(filterWorkspaceDrafts(drafts, '   ')).toEqual(drafts)
+    expect(filterWorkspaceDrafts(drafts, '')).not.toBe(drafts)
+  })
+
+  it('matches every term case-insensitively across name, description, type, and content', () => {
+    expect(filterWorkspaceDrafts(drafts, 'ROLLBACK deploy').map(draft => draft.name)).toEqual(['deploy'])
+    expect(filterWorkspaceDrafts(drafts, 'reference windows').map(draft => draft.name)).toEqual(['arcaea'])
+    expect(filterWorkspaceDrafts(drafts, 'score').map(draft => draft.name)).toEqual(['arcaea'])
+    expect(filterWorkspaceDrafts(drafts, 'missing')).toEqual([])
   })
 })

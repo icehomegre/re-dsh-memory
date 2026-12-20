@@ -177,6 +177,19 @@ export function workspaceDraftIssue(drafts: readonly WorkspaceDraftRecord[]): Wo
   }
 }
 
+/** Filter Workspace drafts by every whitespace-separated term across all editable fields. */
+export function filterWorkspaceDrafts(
+  drafts: readonly WorkspaceDraftRecord[],
+  query: string,
+): WorkspaceDraftRecord[] {
+  const terms = query.toLowerCase().split(/\s+/u).filter(term => term !== '')
+  if (terms.length === 0) return [...drafts]
+  return drafts.filter((draft) => {
+    const haystack = `${draft.name}\n${draft.description}\n${draft.type}\n${draft.content}`.toLowerCase()
+    return terms.every(term => haystack.includes(term))
+  })
+}
+
 /** Group newest-first Session summaries by opaque Workspace identity, preserving an unassigned bucket. */
 export function groupSessionsByWorkspace(sessions: readonly SessionSummary[]): SessionWorkspaceGroup[] {
   const groups = new Map<string, SessionWorkspaceGroup>()
@@ -215,6 +228,7 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<WorkspaceId>()
   const [workspace, setWorkspace] = useState<WorkspaceReadResponse>()
   const [workspaceDrafts, setWorkspaceDrafts] = useState<WorkspaceDraftRecord[]>([])
+  const [workspaceQuery, setWorkspaceQuery] = useState('')
   const [sessionBusy, setSessionBusy] = useState(false)
   const [sessions, setSessions] = useState<SessionListResponse>()
   const [selectedSessionWorkspaceKey, setSelectedSessionWorkspaceKey] = useState<string>()
@@ -229,6 +243,7 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
   const workspaceChanges = workspace === undefined ? [] : buildWorkspaceChanges(workspace.records, workspaceDrafts)
   const workspaceDirty = workspaceChanges.length > 0
   const draftIssue = workspaceDraftIssue(workspaceDrafts)
+  const visibleWorkspaceDrafts = filterWorkspaceDrafts(workspaceDrafts, workspaceQuery)
   const sessionWorkspaceGroups = groupSessionsByWorkspace(sessions?.sessions ?? [])
   const selectedSessionWorkspace = sessionWorkspaceGroups.find(group => group.key === selectedSessionWorkspaceKey)
     ?? sessionWorkspaceGroups[0]
@@ -286,6 +301,7 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
     setSelectedWorkspaceId(workspaceId)
     setWorkspace(undefined)
     setWorkspaceBusy(true)
+    setWorkspaceQuery('')
     setError(undefined)
     try {
       const next = await props.api.readWorkspace(workspaceId, signal)
@@ -300,6 +316,7 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
 
   const refreshWorkspaces = async (signal?: AbortSignal): Promise<void> => {
     setWorkspaceBusy(true)
+    setWorkspaceQuery('')
     setError(undefined)
     try {
       const result = await props.api.listWorkspaces(signal)
@@ -427,6 +444,7 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
       name = `new-memory-${suffix}`
     }
     workspaceDraftSequence += 1
+    setWorkspaceQuery('')
     setWorkspaceDrafts(current => [...current, {
       draftId: `new:${workspaceDraftSequence}`,
       name,
@@ -579,6 +597,25 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
                       {t('addRecord')}
                     </MemoryButton>
                   </header>
+                  <div style={memorySectionStyles.searchRow}>
+                    <input
+                      type="search"
+                      aria-label={t('workspaceSearchLabel')}
+                      placeholder={t('workspaceSearchPlaceholder')}
+                      style={{ ...memorySectionStyles.input, ...memorySectionStyles.searchInput }}
+                      value={workspaceQuery}
+                      disabled={workspaceBusy}
+                      onChange={event => { setWorkspaceQuery(event.target.value) }}
+                    />
+                    {workspaceQuery.trim() === '' ? null : (
+                      <span role="status" style={memorySectionStyles.muted}>
+                        {t('workspaceSearchCount', { shown: visibleWorkspaceDrafts.length, total: workspaceDrafts.length })}
+                      </span>
+                    )}
+                  </div>
+                  {workspaceDrafts.length > 0 && visibleWorkspaceDrafts.length === 0
+                    ? <p style={memorySectionStyles.muted}>{t('workspaceNoMatches')}</p>
+                    : null}
                   {draftIssue === undefined ? null : (
                     <p role="alert" style={memorySectionStyles.validation}>
                       {t(draftIssue === 'name'
@@ -592,7 +629,7 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
                   )}
                   {workspaceDrafts.length === 0 ? <p style={memorySectionStyles.muted}>{t('workspaceNoRecords')}</p> : null}
                   <div style={memorySectionStyles.recordList}>
-                    {workspaceDrafts.map(record => (
+                    {visibleWorkspaceDrafts.map(record => (
                       <article key={record.draftId} style={memorySectionStyles.recordCard}>
                         <header style={memorySectionStyles.recordHeading}>
                           <strong>{record.name || t('newRecord')}</strong>
@@ -925,6 +962,8 @@ export const memorySectionStyles: Record<string, React.CSSProperties> = {
   recordList: { display: 'grid', gap: 12, minWidth: 0 },
   recordSectionHeading: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 },
   recordSectionTitle: { margin: 0 },
+  searchRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 12, minWidth: 0 },
+  searchInput: { flex: '1 1 220px', minWidth: 0 },
   recordCard: { display: 'grid', gap: 12, padding: 14, minWidth: 0, border: '1px solid rgba(127,127,127,0.3)', borderRadius: 10 },
   recordHeading: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, minWidth: 0 },
   recordFields: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 12, minWidth: 0 },

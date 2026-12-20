@@ -23,6 +23,8 @@
 
 </div>
 
+> **re-dsh-memory**：这是 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) 的个人魔改分支，在 `re-dsh-memory` 分支继续开发。当前在 0.1.5 之上包含 DSH 0.3 兼容、Windows 会话整理路径修复、工作区记忆筛选。原项目版权与 MIT 许可保持不变；魔改记录见 [CHANGELOG.md](CHANGELOG.md)。
+
 ## 让记忆延续到下一次对话
 
 普通 Session 结束后，Agent 很容易忘记用户偏好、项目约束和已经验证过的经验。`dsh-memory` 把这些长期信息保存在用户本机的 Markdown 文件中，并在后续请求中只提供 Global 记忆和当前 Workspace 的记忆索引。

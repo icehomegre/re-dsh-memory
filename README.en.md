@@ -23,6 +23,8 @@
 
 </div>
 
+> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. On top of 0.1.5 it currently includes DSH 0.3 compatibility, a Windows Session consolidation path fix, and Workspace memory filtering. The upstream copyright and MIT license are unchanged; see [CHANGELOG.md](CHANGELOG.md).
+
 ## Memory that carries forward
 
 Once a Session ends, an Agent can easily lose user preferences, project constraints, and lessons that were already verified. `dsh-memory` keeps this long-term information in readable Markdown files on the user's machine. Later requests receive only Global memory and the current Workspace index.
