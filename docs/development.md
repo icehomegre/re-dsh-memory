@@ -41,7 +41,7 @@ pnpm run build
 node --experimental-transform-types scripts/check-memory-concurrency.mjs
 ```
 
-脚本创建临时记忆目录和两个独立子进程，在真实文件读取之后插入测试屏障，让两个写入者都拿到同一旧版本，再按顺序放行提交。Global 与 Workspace 都应只有一个写入者提交成功、另一个收到 revision 冲突，且落盘内容等于成功者；否则脚本以非零退出码报告 `ok: false`。脚本退出时清理临时目录，不读取用户 DSH 配置、不调用模型。
+脚本创建临时记忆目录和两个独立子进程，在真实文件读取之后插入测试屏障，让两个写入者都拿到同一旧版本，再按顺序放行提交。Global 与 Workspace 都应只有一个写入者提交成功、另一个收到 revision 冲突，且落盘内容等于成功者；否则脚本以非零退出码报告 `ok: false`。脚本退出时清理临时目录，不读取用户 DSH 配置、不调用模型。CI 的 `check` job 会执行该脚本。
 
 单测另覆盖：跨 Store 实例等待锁文件、持有者异常退出后的过期锁回收、receipt 跨实例 review lock、坏记录/坏 receipt 容错、`.backup` 恢复与陈旧 staging 清理、双作用域提交冲突回滚。锁文件是 advisory lock，网络共享目录不在保证范围。
 

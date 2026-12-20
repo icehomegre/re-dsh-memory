@@ -39,3 +39,6 @@ jobs:
 
       - name: Run checks
         run: pnpm run check
+
+      - name: Check cross-process write serialization
+        run: node --experimental-transform-types scripts/check-memory-concurrency.mjs
