@@ -23,7 +23,7 @@
 
 </div>
 
-> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. On top of 0.1.5 it currently includes DSH 0.3 compatibility, a Windows Session consolidation path fix, and Workspace memory filtering. The upstream copyright and MIT license are unchanged; see [CHANGELOG.md](CHANGELOG.md).
+> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. On top of 0.1.5 it currently includes DSH 0.3 compatibility, a Windows Session consolidation path fix, and Workspace memory filtering. The upstream copyright and MIT license are unchanged; see [CHANGELOG.md](CHANGELOG.md). This fork's package name is `@icehomegre/re-dsh-memory`; it is not published to npm yet, so install it from source below.
 
 ## Memory that carries forward
 
@@ -102,13 +102,7 @@ Memory appears as a dedicated section in DSH Settings:
 
 ### Install from npm
 
-Install from npm:
-
-```sh
-dsh plugin --profile web add @hr98w/dsh-memory
-```
-
-Fully restart `dsh web` after installing or updating. Version `0.1.5` does not support DSH 0.3; if npm still serves that version, install from source instead.
+This fork uses the package name `@icehomegre/re-dsh-memory` but is not published to npm yet. The `@hr98w/dsh-memory` package on npm is the older upstream version and does not include this fork's changes. Install from source as described below.
 
 ### Install from source
 

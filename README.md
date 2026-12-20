@@ -23,7 +23,7 @@
 
 </div>
 
-> **re-dsh-memory**：这是 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) 的个人魔改分支，在 `re-dsh-memory` 分支继续开发。当前在 0.1.5 之上包含 DSH 0.3 兼容、Windows 会话整理路径修复、工作区记忆筛选。原项目版权与 MIT 许可保持不变；魔改记录见 [CHANGELOG.md](CHANGELOG.md)。
+> **re-dsh-memory**：这是 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) 的个人魔改分支，在 `re-dsh-memory` 分支继续开发。当前在 0.1.5 之上包含 DSH 0.3 兼容、Windows 会话整理路径修复、工作区记忆筛选。原项目版权与 MIT 许可保持不变；魔改记录见 [CHANGELOG.md](CHANGELOG.md)。本 fork 的包名是 `@icehomegre/re-dsh-memory`，尚未发布到 npm，安装请看下面的“从源码安装”。
 
 ## 让记忆延续到下一次对话
 
@@ -102,13 +102,7 @@ Memory 会作为 DSH Settings 中的独立栏目出现：
 
 ### npm 安装
 
-通过 npm 安装：
-
-```sh
-dsh plugin --profile web add @hr98w/dsh-memory
-```
-
-安装或升级后请完全重启 `dsh web`。`0.1.5` 不支持 DSH 0.3；如果 npm 仍是该版本，请从源码安装。
+本 fork 使用包名 `@icehomegre/re-dsh-memory`，目前尚未发布到 npm；npm 上现有的 `@hr98w/dsh-memory` 是上游旧版，不含本 fork 的改动。请按下面的“从源码安装”安装本 fork。
 
 ### 从源码安装
 

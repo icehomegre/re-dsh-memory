@@ -78,8 +78,8 @@ dsh web --no-open
 
 1. dump config 包含 `id: dsh-memory`，且 `connection` row 的 `inject` 同时包含 `webStartup` 与 `webServer`；
 2. Web boot 打印访问 URL，且没有 `startup failed`、`plugin tree failed to load` 或 missing-service 列表；
-3. `__DSH_BOOT__` 包含 `@hr98w/dsh-memory` Client；
-4. 启动页插件清单中 `@hr98w/dsh-memory` 的 `url` 返回 Browser bundle，而不是 SPA fallback；
+3. `__DSH_BOOT__` 包含 `@icehomegre/re-dsh-memory` Client；
+4. 启动页插件清单中 `@icehomegre/re-dsh-memory` 的 `url` 返回 Browser bundle，而不是 SPA fallback；
 5. Settings 导航出现 Memory，页面显示“已启用”和根目录，而不是 `transport failure ... HTTP 405`；
 6. Global 保存后 revision 变化，旧页面保存得到 conflict；
 7. Headless 不包含 `connection` 时仍能加载 Prompt 和 Tool。
@@ -105,6 +105,8 @@ dsh web --no-open
 Host entry 受 Node ESM module cache 影响，修改后必须重启 Web。Client bundle 变更需要重建、重新安装并刷新页面。
 
 ## 发布
+
+> 以下发布步骤沿用上游 `hr98w/dsh-memory` 的配置；尚未为本 fork 的 `@icehomegre/re-dsh-memory` 配置 npm 发布。
 
 `.github/workflows/ci.yml` 会在 pull request 和 `main` 更新时运行 `pnpm run check`。npm 发布由 `.github/workflows/publish.yml` 负责，只在推送与 `package.json#version` 完全一致的 `v*` tag 时触发；tag 所指提交还必须属于 `main`。
 

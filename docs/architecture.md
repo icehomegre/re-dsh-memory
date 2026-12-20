@@ -10,7 +10,7 @@ Agent step                         Web Browser
     │ Prompt context / memory_update    │ Connection RPC /memory
     ▼                                   ▼
 ┌──────────────────────────────────────────────────┐
-│ Host Cordis plugin: @hr98w/dsh-memory            │
+│ Host Cordis plugin: @icehomegre/re-dsh-memory    │
 │                                                  │
 │ Prompt + Tool ────────────────► MemoryStore      │
 │ Session catalog ──────────────► SessionPersistence│

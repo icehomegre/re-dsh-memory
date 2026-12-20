@@ -56,7 +56,7 @@ async function checkWeb(entry) {
   const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
   const html = await (await fetch(origin, { headers: { cookie } })).text()
   assert(html.includes('__DSH_BOOT__'))
-  const client = html.match(/"id":"@hr98w\/dsh-memory","url":"([^"]+)"/u)?.[1]
+  const client = html.match(/"id":"@icehomegre\/re-dsh-memory","url":"([^"]+)"/u)?.[1]
   assert(client, 'missing memory Client in boot manifest')
   const bundle = await fetch(new URL(client, origin), { headers: { cookie } })
   assert(bundle.ok && (await bundle.text()).includes('window.__ModuleLoader__.load'))
