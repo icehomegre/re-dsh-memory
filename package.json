@@ -1,6 +1,6 @@
 {
   "name": "@icehomegre/re-dsh-memory",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Claude Code- and Codex-inspired long-term memory for DeepSeek Harness",
   "repository": {
     "type": "git",
@@ -21,7 +21,7 @@
     "claude-code",
     "codex"
   ],
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "main": "./lib/index.mjs",
   "types": "./lib/index.d.mts",
@@ -43,7 +43,9 @@
     "CONTRIBUTING.md",
     "SECURITY.md",
     "docs",
-    "LICENSE"
+    "LICENSE",
+    "LICENSE-MIT",
+    "NOTICE.md"
   ],
   "dsh": {
     "bundle": {

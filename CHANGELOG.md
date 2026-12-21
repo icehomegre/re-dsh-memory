@@ -2,6 +2,10 @@
 
 Fork-specific changes, starting with the first fork release 0.2.0 on top of upstream `dsh-memory` 0.1.5. Upstream history stays intact in git; this file starts at the point where the fork diverged.
 
+## 0.2.2 — 2026-12-21
+
+- Relicensed the fork's modifications and additions under the MIT + NO CLAUDE License (MITNC-1.0). Upstream `dsh-memory` code remains under the original MIT License in `LICENSE-MIT`; `LICENSE` now contains MITNC-1.0 and `NOTICE.md` records the scope. npm metadata uses the custom-license form `SEE LICENSE IN LICENSE`. No runtime changes.
+
 ## 0.2.1 — 2026-12-21
 
 - Refreshed the npm package README with the published install instructions and released through GitHub Actions Trusted Publishing. No runtime changes.

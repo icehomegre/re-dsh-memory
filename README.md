@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://badgen.net/badge/license/MIT/green" alt="MIT license" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="MITNC-1.0 license" /></a>
   <img src="https://badgen.net/badge/format/DSH%20bundle/8257D0" alt="DSH bundle" />
 </p>
 
@@ -23,7 +23,7 @@
 
 </div>
 
-> **re-dsh-memory**：这是 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) 的个人魔改分支，在 `re-dsh-memory` 分支继续开发。当前版本 0.2.1，基于上游 0.1.5，包含 DSH 0.3 兼容、可靠性加固、索引压缩、Windows 路径修复与工作区记忆筛选。原项目版权与 MIT 许可保持不变；魔改记录见 [CHANGELOG.md](CHANGELOG.md)。本 fork 的包名是 `@icehomegre/re-dsh-memory`，已发布到 npm，可直接按下面的“npm 安装”安装。
+> **re-dsh-memory**：这是 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) 的个人魔改分支，在 `re-dsh-memory` 分支继续开发。当前版本 0.2.2，基于上游 0.1.5，包含 DSH 0.3 兼容、可靠性加固、索引压缩、Windows 路径修复与工作区记忆筛选。原项目版权与 MIT 许可保持不变；本 fork 的修改与新增内容采用 MITNC-1.0（详见 [NOTICE.md](NOTICE.md)）。魔改记录见 [CHANGELOG.md](CHANGELOG.md)。本 fork 的包名是 `@icehomegre/re-dsh-memory`，已发布到 npm，可直接按下面的“npm 安装”安装。
 
 ## 让记忆延续到下一次对话
 
@@ -189,4 +189,9 @@ pnpm run check
 
 ## License
 
-[MIT](LICENSE) © 2026 hr98w
+本 fork 自 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory)（MIT）派生。
+
+- **上游代码及未修改部分**：© 2026 hr98w，[MIT License](LICENSE-MIT)
+- **本 fork 的修改与新增内容**：© 2026 icehomegre，[MITNC-1.0](LICENSE)（MIT + NO CLAUDE）
+
+两部分按各自范围同时适用；上游 MIT 许可及其授予的权利不被撤销。详见 [NOTICE.md](NOTICE.md)。

@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://badgen.net/badge/license/MIT/green" alt="MIT license" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="MITNC-1.0 license" /></a>
   <img src="https://badgen.net/badge/format/DSH%20bundle/8257D0" alt="DSH bundle" />
 </p>
 
@@ -23,7 +23,7 @@
 
 </div>
 
-> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. Version 0.2.1 is based on upstream 0.1.5 and includes DSH 0.3 compatibility, hardened persistence, index compression, Windows path fixes, and Workspace memory filtering. The upstream copyright and MIT license are unchanged; see [CHANGELOG.md](CHANGELOG.md). This fork's package name is `@icehomegre/re-dsh-memory` and it is published to npm; see npm install below.
+> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. Version 0.2.2 is based on upstream 0.1.5 and includes DSH 0.3 compatibility, hardened persistence, index compression, Windows path fixes, and Workspace memory filtering. The upstream copyright and MIT license are preserved; this fork's modifications and additions are licensed under MITNC-1.0 (see [NOTICE.md](NOTICE.md)). See [CHANGELOG.md](CHANGELOG.md). This fork's package name is `@icehomegre/re-dsh-memory` and it is published to npm; see npm install below.
 
 ## Memory that carries forward
 
@@ -191,4 +191,9 @@ The detailed engineering documents are currently maintained in Chinese. Contribu
 
 ## License
 
-[MIT](LICENSE) © 2026 hr98w
+This fork is derived from [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) (MIT).
+
+- **Upstream code and unmodified portions**: © 2026 hr98w, [MIT License](LICENSE-MIT)
+- **Fork modifications and additions**: © 2026 icehomegre, [MITNC-1.0](LICENSE) (MIT + NO CLAUDE)
+
+Both sets of terms apply to the combined work according to their respective portions; the upstream MIT license and the rights it grants are not revoked. See [NOTICE.md](NOTICE.md).
