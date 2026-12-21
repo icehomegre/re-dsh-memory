@@ -110,18 +110,25 @@ Host entry 受 Node ESM module cache 影响，修改后必须重启 Web。Client
 
 ## 发布
 
-> 以下发布步骤沿用上游 `hr98w/dsh-memory` 的配置；尚未为本 fork 的 `@icehomegre/re-dsh-memory` 配置 npm 发布。
+以下发布步骤适用于本 fork 的 `@icehomegre/re-dsh-memory`。
 
-`.github/workflows/ci.yml` 会在 pull request 和 `main` 更新时运行 `pnpm run check`。npm 发布由 `.github/workflows/publish.yml` 负责，只在推送与 `package.json#version` 完全一致的 `v*` tag 时触发；tag 所指提交还必须属于 `main`。
+`.github/workflows/ci.yml` 会在 pull request 和向 `main` 或 `re-dsh-memory` 推送时运行 `pnpm run check`。npm 发布由 `.github/workflows/publish.yml` 负责，只在 `icehomegre/re-dsh-memory` 仓库推送与 `package.json#version` 完全一致的 `v*` tag 时触发；tag 所指提交还必须属于 `re-dsh-memory`。
 
-### 首次配置 Trusted Publishing
+### 首次创建 npm 包并配置 Trusted Publishing
 
-在 npm 的 `@hr98w/dsh-memory` Package Settings → Trusted Publisher 中选择 GitHub Actions，并填写：
+`@icehomegre/re-dsh-memory` 尚未发布到 npm。npm Trusted Publishing 要求包已经存在，因此 `0.2.0` 先由本机登录后的维护者手动发布：
 
-- Organization or user：`hr98w`；
-- Repository：`dsh-memory`；
+```sh
+npm login
+npm publish --access public
+```
+
+首次手动发布的 `0.2.0` 不要推送同版本的 tag，否则 tag 触发的自动发布会因版本已存在而失败。包创建后，在 npm 的 `@icehomegre/re-dsh-memory` Package Settings → Trusted Publisher 中选择 GitHub Actions，并填写：
+
+- Organization or user：`icehomegre`；
+- Repository：`re-dsh-memory`；
 - Workflow filename：`publish.yml`；
-- Allowed action：`npm publish`；
+- Allowed action：勾选 `npm publish`；
 - Environment：留空。
 
 工作流使用 OIDC 短期凭据，不需要配置 `NPM_TOKEN`。确认首次自动发布成功后，可在 npm Publishing access 中禁止传统 token 发布，并撤销不再使用的 automation token。
@@ -139,10 +146,10 @@ pnpm run check
 
 ```sh
 git add package.json
-git commit -m "chore: release v0.1.2"
-git tag v0.1.2
-git push origin main
-git push origin v0.1.2
+git commit -m "chore: release v0.2.1"
+git tag v0.2.1
+git push origin re-dsh-memory
+git push origin v0.2.1
 ```
 
 最后一次 push 会触发自动发布。`npm publish` 会执行仓库现有的 `prepack`，因此远端会再次运行 `pnpm run check`；npm Trusted Publishing 会自动为公开仓库中的公开包生成 provenance。
