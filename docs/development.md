@@ -116,7 +116,7 @@ Host entry 受 Node ESM module cache 影响，修改后必须重启 Web。Client
 
 ### 首次发布与 Trusted Publishing
 
-`@icehomegre/re-dsh-memory` 的 `0.2.0` 已由维护者在本机登录 npm 并通过通行密钥完成 2FA 后手动发布。npm Trusted Publishing 要求包已经存在，因此首个版本不能由首次推送 tag 创建工作流完成；不要推送 `v0.2.0`，该版本已存在，tag 触发的发布会因版本冲突失败。
+`@icehomegre/re-dsh-memory` 的 `0.2.0` 已由维护者在本机登录 npm 并通过通行密钥完成 2FA 后手动发布，`0.2.1` 已由 `publish.yml` 通过 GitHub Actions Trusted Publishing 自动发布。npm Trusted Publishing 要求包已经存在，因此首个版本不能由首次推送 tag 创建工作流完成；不要推送 `v0.2.0`，该版本已存在，tag 触发的发布会因版本冲突失败。
 
 包创建后，已用下面的命令配置 GitHub Actions Trusted Publisher：
 
@@ -141,10 +141,10 @@ pnpm run check
 
 ```sh
 git add package.json
-git commit -m "chore: release v0.2.1"
-git tag v0.2.1
+git commit -m "chore: release v0.2.2"
+git tag v0.2.2
 git push origin re-dsh-memory
-git push origin v0.2.1
+git push origin v0.2.2
 ```
 
 最后一次 push 会触发自动发布。`npm publish` 会执行仓库现有的 `prepack`，因此远端会再次运行 `pnpm run check`；npm Trusted Publishing 会自动为公开仓库中的公开包生成 provenance。

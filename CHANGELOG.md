@@ -2,6 +2,10 @@
 
 Fork-specific changes, starting with the first fork release 0.2.0 on top of upstream `dsh-memory` 0.1.5. Upstream history stays intact in git; this file starts at the point where the fork diverged.
 
+## 0.2.1 — 2026-12-21
+
+- Refreshed the npm package README with the published install instructions and released through GitHub Actions Trusted Publishing. No runtime changes.
+
 ## 0.2.0 — 2026-12-21
 
 - Added cross-process advisory lock files (`src/file-lock.ts`, `memory/.locks/`) around Global/Workspace commits, receipt review locks and settings writes, with heartbeat, stale-lock reclaim, timeout and abort support.

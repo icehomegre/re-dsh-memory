@@ -23,7 +23,7 @@
 
 </div>
 
-> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. Version 0.2.0 is based on upstream 0.1.5 and includes DSH 0.3 compatibility, hardened persistence, index compression, Windows path fixes, and Workspace memory filtering. The upstream copyright and MIT license are unchanged; see [CHANGELOG.md](CHANGELOG.md). This fork's package name is `@icehomegre/re-dsh-memory` and it is published to npm; see npm install below.
+> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. Version 0.2.1 is based on upstream 0.1.5 and includes DSH 0.3 compatibility, hardened persistence, index compression, Windows path fixes, and Workspace memory filtering. The upstream copyright and MIT license are unchanged; see [CHANGELOG.md](CHANGELOG.md). This fork's package name is `@icehomegre/re-dsh-memory` and it is published to npm; see npm install below.
 
 ## Memory that carries forward
 

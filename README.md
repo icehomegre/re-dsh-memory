@@ -23,7 +23,7 @@
 
 </div>
 
-> **re-dsh-memory**：这是 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) 的个人魔改分支，在 `re-dsh-memory` 分支继续开发。当前版本 0.2.0，基于上游 0.1.5，包含 DSH 0.3 兼容、可靠性加固、索引压缩、Windows 路径修复与工作区记忆筛选。原项目版权与 MIT 许可保持不变；魔改记录见 [CHANGELOG.md](CHANGELOG.md)。本 fork 的包名是 `@icehomegre/re-dsh-memory`，已发布到 npm，可直接按下面的“npm 安装”安装。
+> **re-dsh-memory**：这是 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) 的个人魔改分支，在 `re-dsh-memory` 分支继续开发。当前版本 0.2.1，基于上游 0.1.5，包含 DSH 0.3 兼容、可靠性加固、索引压缩、Windows 路径修复与工作区记忆筛选。原项目版权与 MIT 许可保持不变；魔改记录见 [CHANGELOG.md](CHANGELOG.md)。本 fork 的包名是 `@icehomegre/re-dsh-memory`，已发布到 npm，可直接按下面的“npm 安装”安装。
 
 ## 让记忆延续到下一次对话
 
