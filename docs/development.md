@@ -114,22 +114,17 @@ Host entry 受 Node ESM module cache 影响，修改后必须重启 Web。Client
 
 `.github/workflows/ci.yml` 会在 pull request 和向 `main` 或 `re-dsh-memory` 推送时运行 `pnpm run check`。npm 发布由 `.github/workflows/publish.yml` 负责，只在 `icehomegre/re-dsh-memory` 仓库推送与 `package.json#version` 完全一致的 `v*` tag 时触发；tag 所指提交还必须属于 `re-dsh-memory`。
 
-### 首次创建 npm 包并配置 Trusted Publishing
+### 首次发布与 Trusted Publishing
 
-`@icehomegre/re-dsh-memory` 尚未发布到 npm。npm Trusted Publishing 要求包已经存在，因此 `0.2.0` 先由本机登录后的维护者手动发布：
+`@icehomegre/re-dsh-memory` 的 `0.2.0` 已由维护者在本机登录 npm 并通过通行密钥完成 2FA 后手动发布。npm Trusted Publishing 要求包已经存在，因此首个版本不能由首次推送 tag 创建工作流完成；不要推送 `v0.2.0`，该版本已存在，tag 触发的发布会因版本冲突失败。
+
+包创建后，已用下面的命令配置 GitHub Actions Trusted Publisher：
 
 ```sh
-npm login
-npm publish --access public
+npm trust github @icehomegre/re-dsh-memory --file publish.yml --repo icehomegre/re-dsh-memory --allow-publish
 ```
 
-首次手动发布的 `0.2.0` 不要推送同版本的 tag，否则 tag 触发的自动发布会因版本已存在而失败。包创建后，在 npm 的 `@icehomegre/re-dsh-memory` Package Settings → Trusted Publisher 中选择 GitHub Actions，并填写：
-
-- Organization or user：`icehomegre`；
-- Repository：`re-dsh-memory`；
-- Workflow filename：`publish.yml`；
-- Allowed action：勾选 `npm publish`；
-- Environment：留空。
+等价于在 npm 的 `@icehomegre/re-dsh-memory` Package Settings → Trusted Publisher 中选择 GitHub Actions，并填写 Organization or user `icehomegre`、Repository `re-dsh-memory`、Workflow filename `publish.yml`、Environment 留空，同时授予 `npm publish`。创建 Trusted Publisher 及其列表查询仍会要求维护者完成 2FA；可用 `npm trust list @icehomegre/re-dsh-memory` 复核。
 
 工作流使用 OIDC 短期凭据，不需要配置 `NPM_TOKEN`。确认首次自动发布成功后，可在 npm Publishing access 中禁止传统 token 发布，并撤销不再使用的 automation token。
 
