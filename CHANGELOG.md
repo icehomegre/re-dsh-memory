@@ -1,8 +1,8 @@
 # re-dsh-memory changes
 
-Fork-specific changes on top of upstream `dsh-memory` 0.1.5. Upstream history stays intact in git; this file starts at the point where the fork diverged.
+Fork-specific changes, starting with the first fork release 0.2.0 on top of upstream `dsh-memory` 0.1.5. Upstream history stays intact in git; this file starts at the point where the fork diverged.
 
-## 2026-12-21
+## 0.2.0 — 2026-12-21
 
 - Added cross-process advisory lock files (`src/file-lock.ts`, `memory/.locks/`) around Global/Workspace commits, receipt review locks and settings writes, with heartbeat, stale-lock reclaim, timeout and abort support.
 - Restores crash leftovers: an orphaned `<workspace-key>.backup` directory becomes current again and stale `<workspace-key>.stage-*` directories are removed on initialization (15s grace period).
@@ -14,9 +14,6 @@ Fork-specific changes on top of upstream `dsh-memory` 0.1.5. Upstream history st
 - Global memory editor now tracks unsaved changes, disables refresh while dirty, and preserves edits across refreshes instead of overwriting them.
 - `scripts/check-memory-concurrency.mjs` is now a passing check: it asserts exactly one writer commits and the other receives a revision conflict.
 - Trimmed the per-request Workspace index: rows are now `- name — description` (no Markdown link shell), descriptions are clipped to 30 characters plus `…`, and the header is `<!-- Gen by re-dsh-memory. Do not edit directly. -->`. Stored descriptions have a hard sanity limit of 240 characters (existing data max is 228); prompts and tool schemas steer writers toward ≤ 30 characters.
-
-## 2026-12-20
-
 - Included the DSH 0.3 compatibility work from upstream PR #5: dynamic session surface loading, title projections, the worker message kind, updated peer dependencies, and the bundle Connection injection.
 - Fixed the Windows Session consolidation stability check by resolving `cwd` before comparing it.
 - Added a Workspace memory filter: every search term must appear (case-insensitively) in the name, description, type, or Markdown content. Filtering is client-side and never removes drafts from the pending commit.

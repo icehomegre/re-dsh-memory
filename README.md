@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/dsh-memory-logo.png" alt="dsh-memory logo" width="180" />
+  <img src="docs/assets/dsh-memory-logo.png" alt="re-dsh-memory logo" width="180" />
 </p>
 
-<h1 align="center">dsh-memory</h1>
+<h1 align="center">re-dsh-memory</h1>
 
 <p align="center">
   融合 Claude Code 的 Auto Memory 与 Codex 的 Session 记忆整理，为 DeepSeek Harness 提供简单、透明、上下文友好的长期记忆。
@@ -23,7 +23,7 @@
 
 </div>
 
-> **re-dsh-memory**：这是 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) 的个人魔改分支，在 `re-dsh-memory` 分支继续开发。当前在 0.1.5 之上包含 DSH 0.3 兼容、Windows 会话整理路径修复、工作区记忆筛选。原项目版权与 MIT 许可保持不变；魔改记录见 [CHANGELOG.md](CHANGELOG.md)。本 fork 的包名是 `@icehomegre/re-dsh-memory`，尚未发布到 npm，安装请看下面的“从源码安装”。
+> **re-dsh-memory**：这是 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) 的个人魔改分支，在 `re-dsh-memory` 分支继续开发。当前版本 0.2.0，基于上游 0.1.5，包含 DSH 0.3 兼容、可靠性加固、索引压缩、Windows 路径修复与工作区记忆筛选。原项目版权与 MIT 许可保持不变；魔改记录见 [CHANGELOG.md](CHANGELOG.md)。本 fork 的包名是 `@icehomegre/re-dsh-memory`，尚未发布到 npm，安装请看下面的“从源码安装”。
 
 ## 让记忆延续到下一次对话
 
@@ -87,11 +87,15 @@ Memory 会作为 DSH Settings 中的独立栏目出现：
 | 页面 | 用途 |
 |---|---|
 | 全局记忆 | 查看和编辑自动提供给所有 Workspace 的 `GLOBAL.md` |
-| 工作区记忆 | 浏览、创建、修改和删除当前项目的详细记忆 |
+| 工作区记忆 | 浏览、筛选、创建、修改和删除当前项目的详细记忆 |
 | 会话整理 | 按 Workspace 浏览稳定 Session，触发整理并查看最近结果 |
 | 设置 | 从 DSH 已激活的文本模型中选择整理模型，并按需开启 Debug 日志 |
 
-![dsh-memory 设置页面](docs/assets/memory-settings.png)
+工作区记忆支持按名称、描述、类型或正文筛选，多个关键词需同时命中（忽略大小写）。
+
+![re-dsh-memory 设置页面](docs/assets/memory-settings.png)
+
+![工作区记忆筛选](docs/assets/workspace-search.png)
 
 ## 安装
 

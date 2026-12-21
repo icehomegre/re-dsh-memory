@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/dsh-memory-logo.png" alt="dsh-memory logo" width="180" />
+  <img src="docs/assets/dsh-memory-logo.png" alt="re-dsh-memory logo" width="180" />
 </p>
 
-<h1 align="center">dsh-memory</h1>
+<h1 align="center">re-dsh-memory</h1>
 
 <p align="center">
   Claude Code-inspired Auto Memory meets Codex-inspired Session consolidation, bringing simple, transparent, and context-efficient long-term memory to DeepSeek Harness.
@@ -23,7 +23,7 @@
 
 </div>
 
-> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. On top of 0.1.5 it currently includes DSH 0.3 compatibility, a Windows Session consolidation path fix, and Workspace memory filtering. The upstream copyright and MIT license are unchanged; see [CHANGELOG.md](CHANGELOG.md). This fork's package name is `@icehomegre/re-dsh-memory`; it is not published to npm yet, so install it from source below.
+> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. Version 0.2.0 is based on upstream 0.1.5 and includes DSH 0.3 compatibility, hardened persistence, index compression, Windows path fixes, and Workspace memory filtering. The upstream copyright and MIT license are unchanged; see [CHANGELOG.md](CHANGELOG.md). This fork's package name is `@icehomegre/re-dsh-memory`; it is not published to npm yet, so install it from source below.
 
 ## Memory that carries forward
 
@@ -87,11 +87,15 @@ Memory appears as a dedicated section in DSH Settings:
 | Page | Purpose |
 |---|---|
 | Global Memory | Read and edit `GLOBAL.md`, which is available across Workspaces |
-| Workspace Memory | Browse, create, update, and delete project-specific memories |
+| Workspace Memory | Browse, filter, create, update, and delete project-specific memories |
 | Session Consolidation | Browse stable Sessions by Workspace, run a review, and inspect the latest result |
 | Settings | Select an active DSH text model for consolidation and optionally enable Debug logs |
 
-![dsh-memory Settings page](docs/assets/memory-settings.png)
+Workspace memory can be filtered by name, description, type, or content; multiple terms must all match, case-insensitively.
+
+![re-dsh-memory Settings page](docs/assets/memory-settings.png)
+
+![Workspace memory filter](docs/assets/workspace-search.png)
 
 ## Installation
 
