@@ -68,13 +68,13 @@ Workspace commit 在同一 scope 的进程内队列加跨进程锁文件中完�
 
 ## Workspace identity
 
-使用 lexical absolute cwd 作为身份输入：`path.resolve(cwd)` 后计算 SHA-256 的前 16 个十六进制字符，并以 cwd basename 的 slug 作为可读前缀（保留 Unicode 字母和数字，Windows 上规范盘符大小写）：
+以规范化绝对 cwd 作为身份输入。`canonicalWorkspaceCwd()` 对存在的目录调用 `fs.realpathSync.native()`（解析 junction/symlink 与 Windows 8.3 短名，并统一盘符大小写）；路径不存在或 realpath 失败时退回 `path.resolve()`。对规范化路径计算 SHA-256 的前 16 个十六进制字符，并以 basename 的 slug 作为可读前缀（保留 Unicode 字母和数字）：
 
 ```text
 <slug>-<sha256(normalized-absolute-cwd)[0:16]>
 ```
 
-该规则不调用 `realpath`，因此 symlink 别名是不同 Workspace；目录移动也产生新 Workspace。这样不会因目录暂时不存在而改变身份，也不会在 Prompt assembly 中触发外部文件系统解析。显式迁移/合并属于后续能力。改名前的旧 key（basename 非 ASCII 时 slug 为 `workspace`）在对应目录仍存在时继续被 `scopeForCwd` 命中，不会丢失已有记忆。
+同一物理目录的不同别名与短名因此落到同一个 key；目录移动仍产生新 Workspace，历史 symlink 别名下单独创建的 Workspace 不会自动合并。`scopeForCwd` 还会按顺序尝试该规范路径的旧 key（旧 `workspace` slug 与旧版小写盘符 digest）并沿用已存在者，避免升级后丢失已有记忆。`SessionConsolidator.assertSourceStable()` 比较 cwd 时使用同一规范化规则。
 
 ## Agent 读取流程
 

@@ -1,8 +1,9 @@
 /** Dedicated DSH Workspace placement for internal consolidation audit Sessions. */
 
 import { mkdirSync, realpathSync } from 'node:fs'
-import { isAbsolute, resolve } from 'node:path'
+import { isAbsolute } from 'node:path'
 import type { SessionId } from '@deepseek-ai/dsh-session'
+import { canonicalWorkspaceCwd } from './memory-store.ts'
 
 export const CONSOLIDATION_WORKSPACE_TITLE = 'Memory Consolidation'
 export const CONSOLIDATION_WORKSPACE_DIRECTORY = 'consolidator-workspace'
@@ -10,14 +11,7 @@ export const CONSOLIDATION_WORKSPACE_DIRECTORY = 'consolidator-workspace'
 /** Match only the plugin-owned operational cwd without resolving arbitrary Session paths. */
 export function isConsolidationWorkspaceCwd(cwd: string | undefined, directory: string): boolean {
   if (cwd === undefined || !isAbsolute(cwd)) return false
-  const candidate = resolve(cwd)
-  const expected = resolve(directory)
-  if (candidate === expected) return true
-  try {
-    return candidate === realpathSync(expected)
-  } catch {
-    return false
-  }
+  return canonicalWorkspaceCwd(cwd) === canonicalWorkspaceCwd(directory)
 }
 
 export interface MemoryWorkspace {

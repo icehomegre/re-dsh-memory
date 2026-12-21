@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -10,6 +10,7 @@ import {
   SessionConsolidator,
 } from '../src/session-consolidator.ts'
 import { isConsolidationWorkspaceCwd } from '../src/consolidation-workspace.ts'
+import { directoryAlias } from './directory-link.ts'
 
 const roots: string[] = []
 
@@ -156,6 +157,24 @@ describe('SessionConsolidator input preparation', () => {
     const input = await beforeCommit.prepare('source-session')
     archived = true
     await expect(beforeCommit.assertSourceStable(input)).rejects.toMatchObject({ code: 'archived' })
+  })
+
+  it('keeps a linked source cwd stable against its canonical Workspace', async () => {
+    const store = createStore()
+    const root = mkdtempSync(join(tmpdir(), 'dsh-memory-consolidator-alias-'))
+    roots.push(root)
+    const actual = join(root, 'project')
+    mkdirSync(actual)
+    const alias = directoryAlias(actual, join(root, 'project-link'))
+    if (alias.toLowerCase() === actual.toLowerCase()) return
+    const consolidator = new SessionConsolidator(store, {
+      async listSnapshots() { return [snapshot('source:a', alias)] },
+      async inspect() { return inspection(alias) },
+    }, { get() { return undefined } })
+
+    const input = await consolidator.prepare('source-session')
+    expect(input.workspace.scope.cwd).toBe(realpathSync.native(actual))
+    await expect(consolidator.assertSourceStable(input)).resolves.toBeUndefined()
   })
 
   it('rejects source revision drift after inspection', async () => {

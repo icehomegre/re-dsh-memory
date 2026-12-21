@@ -6,11 +6,13 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { parse, stringify } from 'yaml'
@@ -179,19 +181,15 @@ export class MarkdownMemoryStore extends Service {
     }
   }
 
-  /** Resolve one absolute cwd into the lexical Workspace identity. */
+  /** Resolve one absolute cwd into the canonical Workspace identity. */
   scopeForCwd(cwd: string): WorkspaceScope {
     if (!isAbsolute(cwd)) throw new MemoryValidationError(`workspace cwd must be absolute: ${cwd}`)
-    const resolved = resolve(cwd)
-    const normalized = normalizeWorkspaceCwd(resolved)
-    const readable = `${slugify(basename(normalized))}-${keyDigest(normalized)}`
-    const candidates = [readable, `${legacySlugify(basename(normalized))}-${keyDigest(normalized)}`]
-    if (normalized !== resolved) {
-      candidates.push(`${slugify(basename(resolved))}-${keyDigest(resolved)}`, `${legacySlugify(basename(resolved))}-${keyDigest(resolved)}`)
-    }
+    const canonical = canonicalWorkspaceCwd(cwd)
+    const candidates = workspaceKeyCandidates(canonical)
+    const readable = candidates[0]!
     const existing = candidates.find(key => existsSync(join(this.root, 'workspaces', key)))
     const key = existing ?? readable
-    return { cwd: normalized, key, directory: join(this.root, 'workspaces', key) }
+    return { cwd: canonical, key, directory: join(this.root, 'workspaces', key) }
   }
 
   /** Return the Browser-safe display label for a resolvable Workspace cwd. */
@@ -518,11 +516,11 @@ function readWorkspaceDirectory(requestedDirectory: string): WorkspaceMemoryView
   }
 }
 
-/** Resolve `$DSH_HOME/memory`, falling back to `~/.dsh/memory`. */
+/** Resolve `$DSH_HOME/memory`, falling back to `<os home>/.dsh/memory`. */
 export function defaultMemoryRoot(): string {
   const configured = process.env.DSH_HOME?.trim()
   const dshHome = configured === undefined || configured === ''
-    ? join(process.env.HOME ?? process.cwd(), '.dsh')
+    ? join(homedir(), '.dsh')
     : resolve(configured)
   return join(dshHome, 'memory')
 }
@@ -735,6 +733,27 @@ function normalizeWorkspaceCwd(value: string): string {
   return process.platform === 'win32' && /^[a-z]:/u.test(value)
     ? `${value[0]!.toUpperCase()}${value.slice(1)}`
     : value
+}
+
+/** Resolve an existing directory to one physical path via the native realpath; missing paths stay lexical. */
+export function canonicalWorkspaceCwd(value: string): string {
+  const resolved = resolve(value)
+  try {
+    return normalizeWorkspaceCwd(realpathSync.native(resolved))
+  } catch {
+    return normalizeWorkspaceCwd(resolved)
+  }
+}
+
+function workspaceKeyCandidates(canonical: string): string[] {
+  const paths = [canonical]
+  if (process.platform === 'win32' && /^[A-Z]:/u.test(canonical)) {
+    paths.push(`${canonical[0]!.toLowerCase()}${canonical.slice(1)}`)
+  }
+  return [...new Set(paths.flatMap(value => [
+    `${slugify(basename(value))}-${keyDigest(value)}`,
+    `${legacySlugify(basename(value))}-${keyDigest(value)}`,
+  ]))]
 }
 
 function stripBom(value: string): string {

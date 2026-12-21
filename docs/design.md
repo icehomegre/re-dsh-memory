@@ -43,7 +43,7 @@ $DSH_HOME/memory/
 
 `GLOBAL.md` 是一份完整 Markdown，建议使用 `User Profile`、`User Preferences` 和 `General Tips` 三个章节。单个项目里的观察不能自动提升为 Global。
 
-Workspace key 由 `path.resolve(cwd)` 的 basename slug 和路径 SHA-256 前 16 位组成；slug 保留 Unicode 字母数字，Windows 上先统一盘符大小写，旧 key 若仍存在则继续沿用。它不调用 `realpath`，所以 symlink 别名和移动后的目录属于新 Workspace；迁移与合并留给后续能力。
+Workspace key 由规范化 cwd 的 basename slug 和路径 SHA-256 前 16 位组成。Host 先用 `fs.realpathSync.native` 将已存在的 cwd 归一为物理路径（Windows 的 junction、symlink、8.3 短名因此得到同一 key，盘符统一为大写）；路径不存在或 realpath 失败时退回词法 `path.resolve`。slug 保留 Unicode 字母数字与连字符。旧 key（非 ASCII basename 的旧 `workspace` slug、旧版小写盘符 digest）若仍存在则继续沿用；目录移动产生新 Workspace，历史 symlink 别名下单独创建的 Workspace 不会自动合并。
 
 模型只获得 Global 和当前 Workspace 的路径。第一版不披露或主动搜索其他 Workspace。普通文件工具下的这条规则是 Prompt policy，不是敌对输入下的文件权限隔离；所有写入仍由 Host 强制限定 scope。
 

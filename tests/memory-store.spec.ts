@@ -4,12 +4,13 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -19,9 +20,11 @@ import {
   MarkdownMemoryStore,
   MemoryConflictError,
   MemoryValidationError,
+  defaultMemoryRoot,
   memoryLockPath,
   renderIndexDescription,
 } from '../src/memory-store.ts'
+import { directoryAlias } from './directory-link.ts'
 
 const roots: string[] = []
 
@@ -452,6 +455,9 @@ describe('MarkdownMemoryStore', () => {
     const scope = memory.scopeForCwd('/work/数学笔记')
     expect(scope.key.startsWith('数学笔记-')).toBe(true)
     expect(memory.workspaceReferenceForCwd('/work/数学笔记').displayName).toBe('数学笔记')
+    const other = memory.scopeForCwd('/work/我的项目')
+    expect(other.key).not.toBe(scope.key)
+    expect(memory.workspaceReferenceForCwd('/work/我的项目').displayName).toBe('我的项目')
 
     const legacyCwd = memory.scopeForCwd('/work/化学笔记').cwd
     const legacyKey = `workspace-${createHash('sha256').update(legacyCwd).digest('hex').slice(0, 16)}`
@@ -466,5 +472,60 @@ describe('MarkdownMemoryStore', () => {
     const lower = memory.scopeForCwd('d:\\Work\\DriveCase')
     expect(lower.key).toBe(upper.key)
     expect(lower.cwd).toBe(upper.cwd)
+  })
+
+  it('resolves an alias path to the canonical Workspace', () => {
+    const memory = store()
+    memory.initialize()
+    const root = mkdtempSync(join(tmpdir(), 'dsh-memory-alias-'))
+    roots.push(root)
+    const actual = join(root, '数学笔记')
+    mkdirSync(actual)
+    const alias = directoryAlias(actual, join(root, '数学笔记-link'))
+    if (alias.toLowerCase() === actual.toLowerCase()) return
+
+    const canonical = memory.scopeForCwd(actual)
+    const linked = memory.scopeForCwd(alias)
+
+    expect(canonical.cwd).toBe(realpathSync.native(actual))
+    expect(linked.key).toBe(canonical.key)
+    expect(linked.cwd).toBe(canonical.cwd)
+    expect(linked.directory).toBe(canonical.directory)
+    expect(memory.workspaceReferenceForCwd(alias).displayName).toBe('数学笔记')
+  })
+
+  it.skipIf(process.platform !== 'win32')('keeps a lower-case drive digest reachable from the canonical cwd', () => {
+    const memory = store()
+    memory.initialize()
+    const root = mkdtempSync(join(tmpdir(), 'dsh-memory-drive-digest-'))
+    roots.push(root)
+    const scope = memory.scopeForCwd(root)
+    const lowerDrive = `${root[0]!.toLowerCase()}${root.slice(1)}`
+    const legacyKey = `${scope.key.slice(0, -16)}${createHash('sha256').update(lowerDrive).digest('hex').slice(0, 16)}`
+    mkdirSync(join(memory.root, 'workspaces', legacyKey))
+
+    expect(memory.scopeForCwd(root).key).toBe(legacyKey)
+  })
+
+  it('falls back to the OS home directory when DSH_HOME is unset', () => {
+    const previousDshHome = process.env.DSH_HOME
+    const previousHome = process.env.HOME
+    try {
+      delete process.env.DSH_HOME
+      expect(defaultMemoryRoot()).toBe(join(homedir(), '.dsh', 'memory'))
+
+      if (process.platform === 'win32') {
+        process.env.HOME = join(tmpdir(), 'dsh-memory-not-a-home')
+        expect(defaultMemoryRoot()).toBe(join(homedir(), '.dsh', 'memory'))
+      }
+
+      process.env.DSH_HOME = '   '
+      expect(defaultMemoryRoot()).toBe(join(homedir(), '.dsh', 'memory'))
+    } finally {
+      if (previousDshHome === undefined) delete process.env.DSH_HOME
+      else process.env.DSH_HOME = previousDshHome
+      if (previousHome === undefined) delete process.env.HOME
+      else process.env.HOME = previousHome
+    }
   })
 })

@@ -1,13 +1,13 @@
 /** Stable-input preparation for one Session consolidation review. */
 
 import { createHash } from 'node:crypto'
-import { resolve } from 'node:path'
 import type {
   MemoryAgentRegistry,
   MemorySessionInspection,
   MemorySessionPersistence,
   MemorySessionSnapshot,
 } from './host-contracts.ts'
+import { canonicalWorkspaceCwd } from './memory-store.ts'
 import type {
   MarkdownMemoryStore,
   WorkspaceMemory,
@@ -171,7 +171,7 @@ export class SessionConsolidator {
     if (snapshot.revision !== input.source.revision
       || snapshot.header.createdAt !== input.source.createdAt
       || snapshot.header.cwd === undefined
-      || resolve(snapshot.header.cwd) !== input.workspace.scope.cwd) {
+      || canonicalWorkspaceCwd(snapshot.header.cwd) !== input.workspace.scope.cwd) {
       throw new SessionConsolidationError(
         'unstable',
         `Session "${input.source.sessionId}" changed before consolidation commit`,

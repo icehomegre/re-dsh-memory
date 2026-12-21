@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -8,6 +8,7 @@ import {
   DedicatedConsolidationWorkspace,
   isConsolidationWorkspaceCwd,
 } from '../src/consolidation-workspace.ts'
+import { directoryAlias } from './directory-link.ts'
 
 const roots: string[] = []
 
@@ -58,6 +59,16 @@ describe('DedicatedConsolidationWorkspace', () => {
         return { path: '/unexpected', async attachSession() {} }
       },
     })).prepare()).rejects.toThrow(/unexpected path/)
+  })
+
+  it('recognizes a linked alias of the dedicated operational cwd', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-memory-consolidation-workspace-'))
+    roots.push(root)
+    const directory = join(root, 'consolidator')
+    mkdirSync(directory)
+    const alias = directoryAlias(directory, join(root, 'consolidator-link'))
+    if (alias.toLowerCase() === directory.toLowerCase()) return
+    expect(isConsolidationWorkspaceCwd(alias, directory)).toBe(true)
   })
 
   it('matches only the dedicated operational cwd', () => {
