@@ -101,7 +101,7 @@ Workspace memory can be filtered by name, description, type, or content; multipl
 
 ### Requirements
 
-- DeepSeek Harness `^0.2.2-rc.5 || ^0.3.0-rc.2` and a working `dsh web` command.
+- DeepSeek Harness `^0.2.2-rc.5 || ^0.3.0-rc.2` (including `0.3.0-rc.2`, `0.3.0-rc.3`, and `0.3.0-rc.4`) and a working `dsh web` command.
 - Building from source also requires Node.js `^22.19.0 || >=24.0.0` and pnpm.
 
 ### Install from npm

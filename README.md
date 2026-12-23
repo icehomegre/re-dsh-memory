@@ -101,7 +101,7 @@ Memory 会作为 DSH Settings 中的独立栏目出现：
 
 ### 环境要求
 
-- DeepSeek Harness `^0.2.2-rc.5 || ^0.3.0-rc.2`，并且 `dsh web` 可以正常启动。
+- DeepSeek Harness `^0.2.2-rc.5 || ^0.3.0-rc.2`（已支持 `0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`），并且 `dsh web` 可以正常启动。
 - 从源码构建还需要 Node.js `^22.19.0 || >=24.0.0` 和 pnpm。
 
 ### npm 安装

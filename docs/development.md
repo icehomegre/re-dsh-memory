@@ -60,7 +60,7 @@ node scripts/check-dsh-compat.mjs /absolute/path/to/dsh
 
 脚本使用临时 `DSH_HOME` 和随机回环端口，链接本仓库及测试夹具，验证配置、启动清单、Client 资源、热/冷标题、整理资格与 worker 回放。离线模型只接受 `memory_review_propose`，返回 `no-change`；标题投影可能稍晚就绪，脚本会轮询最多 5 秒。DSH 0.3 的 CUA 插件会给每个 Agent 加入 `cua_run_code`，`tools.restrict()` 挡不住它，因此 worker 另注册 guard：除 `memory_review_propose` 外全部工具拒绝执行。测试夹具不随 npm 包发布。
 
-`.github/workflows/compat.yml` 每周一和手动触发时在 Ubuntu 上安装 `@deepseek-ai/dsh@0.3.0-rc.4` 跑这套冒烟；`.github/workflows/ci.yml` 在 `main` 与 `re-dsh-memory` 分支的 push 上跑 `pnpm run check`。
+`.github/workflows/compat.yml` 每周一和手动触发时在 Ubuntu 上分别安装 `@deepseek-ai/dsh@0.3.0-rc.3` 与 `@deepseek-ai/dsh@0.3.0-rc.4` 跑这套冒烟；`.github/workflows/ci.yml` 在 `main` 与 `re-dsh-memory` 分支的 push 上跑 `pnpm run check`。
 
 单独验证旧版 Connection 兼容补丁（需要已安装依赖的 DSH 0.2.2 源码仓库；不读取用户 profile、不调用模型）：
 
