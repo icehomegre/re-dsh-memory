@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   GlobalMemoryView,
   GlobalReplaceResponse,
+  LegacyMigrationApplyResponse,
+  LegacyMigrationInspectResponse,
   MemoryRevision,
   MemoryStatus,
   SessionIneligibleReason,
@@ -27,6 +29,8 @@ import { MEMORY_DESCRIPTION_MAX_CHARS } from '../memory-limits.ts'
 /** Host operations used by the Settings component. */
 export interface MemoryApi {
   status(signal?: AbortSignal): Promise<MemoryStatus>
+  inspectLegacyMigration(signal?: AbortSignal): Promise<LegacyMigrationInspectResponse>
+  applyLegacyMigration(signal?: AbortSignal): Promise<LegacyMigrationApplyResponse>
   readGlobal(signal?: AbortSignal): Promise<GlobalMemoryView>
   replaceGlobal(input: { expectedRevision: MemoryRevision; content: string }, signal?: AbortSignal): Promise<GlobalReplaceResponse>
   listWorkspaces(signal?: AbortSignal): Promise<WorkspaceListResponse>
@@ -241,6 +245,9 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
   const { t } = props
   const [tab, setTab] = useState<Tab>('global')
   const [status, setStatus] = useState<MemoryStatus>()
+  const [legacyMigration, setLegacyMigration] = useState<LegacyMigrationInspectResponse>()
+  const [migrationBusy, setMigrationBusy] = useState(false)
+  const [migrationNotice, setMigrationNotice] = useState<string>()
   const [global, setGlobal] = useState<GlobalMemoryView>()
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -283,14 +290,16 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
     setBusy(true)
     setError(undefined)
     try {
-      const [nextStatus, nextGlobal] = await Promise.all([
+      const [nextStatus, nextGlobal, nextMigration] = await Promise.all([
         props.api.status(signal),
         props.api.readGlobal(signal),
+        props.api.inspectLegacyMigration(signal).catch(() => undefined),
       ])
       const previousGlobal = globalRef.current
       setStatus(nextStatus)
       setGlobal(nextGlobal)
       globalRef.current = nextGlobal
+      setLegacyMigration(nextMigration)
       setDraft(current => mergeGlobalDraft(previousGlobal, current, nextGlobal))
     } catch (cause: unknown) {
       if (!signal?.aborted) setError({ kind: 'message', value: cause instanceof Error ? cause.message : String(cause) })
@@ -508,6 +517,33 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
     }
   }
 
+  const migrateLegacy = async (): Promise<void> => {
+    if (legacyMigration === undefined || legacyMigration.sources.length === 0) return
+    setMigrationBusy(true)
+    setError(undefined)
+    setMigrationNotice(undefined)
+    try {
+      const result = await props.api.applyLegacyMigration()
+      const parts = [result.status === 'applied'
+        ? t('migrationDone', { count: result.importedRecords })
+        : t('migrationNothing')]
+      if (result.globalUpdated) parts.push(t('migrationGlobalUpdated'))
+      if (result.conflicts > 0) parts.push(t('migrationConflictsKept', { count: result.conflicts }))
+      if (result.backups.length > 0) parts.push(t('migrationBackup', { path: result.backups.join('; ') }))
+      if (result.issues.length > 0) parts.push(t('migrationIssues', { count: result.issues.length }))
+      setMigrationNotice(parts.join(' '))
+      setWorkspaces([])
+      setSessions(undefined)
+      await refresh()
+      if (tab === 'workspaces') await refreshWorkspaces()
+      else if (tab === 'sessions') await refreshSessions()
+    } catch (cause: unknown) {
+      setError({ kind: 'message', value: cause instanceof Error ? cause.message : String(cause) })
+    } finally {
+      setMigrationBusy(false)
+    }
+  }
+
   if (!props.loopback) {
     return <section style={memorySectionStyles.page}><h2>{t('title')}</h2><p>{t('loopbackOnly')}</p></section>
   }
@@ -522,7 +558,7 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
         <MemoryButton
           type="button"
           style={memorySectionStyles.button}
-          disabled={busy || workspaceBusy || sessionBusy || modelBusy
+          disabled={busy || workspaceBusy || sessionBusy || modelBusy || migrationBusy
             || (tab === 'workspaces' && workspaceDirty)
             || (tab === 'global' && globalDirty)}
           onClick={() => { void refreshVisible() }}
@@ -537,6 +573,41 @@ export function MemorySection(props: MemorySectionInjected): React.JSX.Element {
         <span><strong>{t('workspaces')}</strong> {status?.workspaceCount ?? 0}</span>
         <span style={memorySectionStyles.path}><strong>{t('root')}</strong> {status?.root ?? '—'}</span>
       </div>
+
+      {legacyMigration !== undefined && legacyMigration.sources.length > 0 ? (
+        <section style={memorySectionStyles.migration} aria-label={t('migrationFound')}>
+          <strong>{t('migrationFound')}</strong>
+          {legacyMigration.sources.map(source => (
+            <p key={source.path} style={memorySectionStyles.migrationLine}>
+              {t('migrationSourceLine', {
+                path: source.path,
+                count: source.recordsToImport,
+                total: source.recordsInSource,
+                conflicts: source.conflicts,
+              })}
+            </p>
+          ))}
+          <p style={memorySectionStyles.migrationLine}>{t('migrationHelp')}</p>
+          {globalDirty || workspaceDirty ? (
+            <p style={memorySectionStyles.muted}>{t('migrationBlocked')}</p>
+          ) : null}
+          <div style={memorySectionStyles.actions}>
+            <MemoryButton
+              type="button"
+              variant="primary"
+              style={memorySectionStyles.primaryButton}
+              disabled={busy || workspaceBusy || sessionBusy || modelBusy || migrationBusy || globalDirty || workspaceDirty}
+              onClick={() => { void migrateLegacy() }}
+            >
+              {migrationBusy ? t('migrationImporting') : t('migrationImport')}
+            </MemoryButton>
+          </div>
+        </section>
+      ) : null}
+
+      {migrationNotice === undefined ? null : (
+        <p role="status" style={memorySectionStyles.migrationNotice}>{migrationNotice}</p>
+      )}
 
       <nav style={memorySectionStyles.tabs} aria-label={t('sections')}>
         {(['global', 'workspaces', 'sessions', 'settings'] as const).map(id => (
@@ -979,6 +1050,9 @@ export const memorySectionStyles: Record<string, React.CSSProperties> = {
   primaryButton: { padding: '9px 14px', borderRadius: 8, border: 0, background: '#5b5bd6', color: '#fff', fontWeight: 600, cursor: 'pointer', transition: 'background-color 140ms ease, transform 140ms ease, box-shadow 140ms ease, filter 140ms ease' },
   status: { display: 'flex', flexWrap: 'wrap', gap: '8px 20px', padding: 14, borderRadius: 10, background: 'rgba(127,127,127,0.12)', boxSizing: 'border-box', width: '100%', maxWidth: '100%', minWidth: 0 },
   path: { flexBasis: '100%', minWidth: 0, overflowWrap: 'anywhere', wordBreak: 'break-word' },
+  migration: { display: 'grid', gap: 8, padding: 14, borderRadius: 10, border: '1px solid rgba(91,91,214,0.45)', background: 'rgba(91,91,214,0.08)', boxSizing: 'border-box', width: '100%', maxWidth: '100%', minWidth: 0 },
+  migrationLine: { margin: 0, overflowWrap: 'anywhere', wordBreak: 'break-word' },
+  migrationNotice: { margin: 0, padding: 12, borderRadius: 8, background: 'rgba(45,160,90,0.12)', overflowWrap: 'anywhere', wordBreak: 'break-word' },
   tabs: { display: 'flex', flexWrap: 'wrap', gap: 8, borderBottom: '1px solid rgba(127,127,127,0.3)', maxWidth: '100%', minWidth: 0 },
   tab: { padding: '9px 12px', border: 0, borderBottom: '2px solid transparent', borderRadius: '8px 8px 0 0', background: 'transparent', color: 'inherit', opacity: 0.7, cursor: 'pointer', transition: 'background-color 140ms ease, transform 140ms ease, box-shadow 140ms ease, filter 140ms ease' },
   activeTab: { borderBottom: '2px solid #5b5bd6', opacity: 1, fontWeight: 600 },

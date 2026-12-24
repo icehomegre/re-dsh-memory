@@ -23,7 +23,7 @@
 
 </div>
 
-> **re-dsh-memory**：这是 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) 的个人魔改分支，在 `re-dsh-memory` 分支继续开发。当前版本 0.2.2，基于上游 0.1.5，包含 DSH 0.3 兼容、可靠性加固、索引压缩、Windows 路径修复与工作区记忆筛选。原项目版权与 MIT 许可保持不变；本 fork 的修改与新增内容采用 MITNC-1.0（详见 [NOTICE.md](NOTICE.md)）。魔改记录见 [CHANGELOG.md](CHANGELOG.md)。本 fork 的包名是 `@icehomegre/re-dsh-memory`，已发布到 npm，可直接按下面的“npm 安装”安装。
+> **re-dsh-memory**：这是 [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory) 的个人魔改分支，在 `re-dsh-memory` 分支继续开发。当前版本 0.2.3，基于上游 0.1.5，包含 DSH 0.3 兼容、可靠性加固、索引压缩、Windows 路径修复与工作区记忆筛选。原项目版权与 MIT 许可保持不变；本 fork 的修改与新增内容采用 MITNC-1.0（详见 [NOTICE.md](NOTICE.md)）。魔改记录见 [CHANGELOG.md](CHANGELOG.md)。本 fork 的包名是 `@icehomegre/re-dsh-memory`，已发布到 npm，可直接按下面的“npm 安装”安装。
 
 ## 让记忆延续到下一次对话
 
@@ -125,6 +125,24 @@ dsh plugin --profile web add "link:$PWD"
 ```
 
 保留源码目录，然后完全重启 `dsh web`。Bundle 层和 Host ESM 入口在启动时加载，仅刷新浏览器不会应用 Host 代码变化。
+
+## 从旧版 dsh-memory 迁移
+
+上游 `@hr98w/dsh-memory` 在没有设置 `DSH_HOME`、也没有 `HOME` 的 Windows 环境里，会把记忆写进启动目录的 `.dsh/memory`（例如 `%USERPROFILE%\.dsh\profiles\<profile>\.dsh\memory`）；本 fork 使用 `$DSH_HOME/memory`（默认 `~/.dsh/memory`）。升级后如果“工作区记忆”是空的，可以这样迁移：
+
+- **页面导入**：打开“设置 → 记忆”。若 Host 发现可导入的旧库，顶部会显示「发现旧版 dsh-memory 数据」及待导入条数；点击「导入旧版记忆」。导入前会备份新旧两个目录，只复制缺少的记录并合并 `GLOBAL.md`，不会删除旧库；同名但内容不同的记录保持原样并提示数量。
+- **命令行**：
+
+  ```sh
+  # 先 dry-run 看计划，不改任何文件
+  npx -y -p @icehomegre/re-dsh-memory re-dsh-memory-migrate --from "C:\Users\you\.dsh\profiles\desktop\.dsh\memory"
+  # 确认无误后真正写入（先备份两个根）
+  npx -y -p @icehomegre/re-dsh-memory re-dsh-memory-migrate --from "C:\Users\you\.dsh\profiles\desktop\.dsh\memory" --apply
+  ```
+
+  `--to` 可指定目标根（默认按 `DSH_HOME`/用户目录解析为 `$DSH_HOME/memory` 或 `~/.dsh/memory`）；`--json` 输出 JSON。源码仓库里也可以直接 `node lib/migrate-legacy-memory.mjs …`（先 `pnpm run build`）。
+
+如果 `DSH_HOME` 一直有设置，旧版与本 fork 使用的是同一个 `$DSH_HOME/memory`，通常不需要迁移。旧 workspace key 用 ASCII slug、新 key 保留中文，`scopeForCwd()` 会沿用已存在的旧 key 目录，所以 key 名称差异本身不会丢数据——需要处理的只是放错位置的旧根。
 
 ## 开始使用
 

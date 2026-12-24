@@ -12,6 +12,11 @@ import {
   type WorkspaceMemoryType,
 } from './memory-store.ts'
 import { MemoryObservationRegistry } from './memory-observation.ts'
+import {
+  applyLegacyMemoryMigration,
+  discoverLegacyMemoryMigration,
+  legacyMigrationSourceSummary,
+} from './memory-migration.ts'
 import type { MemoryToolExecution } from './host-contracts.ts'
 import { SessionCatalog } from './session-catalog.ts'
 import { adaptSessionPersistence } from './session-persistence-adapter.ts'
@@ -44,6 +49,8 @@ import {
   parseGlobalMemoryView,
   parseGlobalReplacePayload,
   parseGlobalReplaceResponse,
+  parseLegacyMigrationApplyResponse,
+  parseLegacyMigrationInspectResponse,
   parseMemoryStatus,
   parseSessionListResponse,
   parseSessionConsolidatePayload,
@@ -395,6 +402,49 @@ async function handleMemoryRpc(
       case 'status':
         parseEmptyPayload(payload)
         return { ok: true, value: parseMemoryStatus(store.status()) }
+      case 'migration/inspect': {
+        parseEmptyPayload(payload)
+        const plans = discoverLegacyMemoryMigration(store.root)
+        return { ok: true, value: parseLegacyMigrationInspectResponse({
+          target: store.root,
+          sources: plans.map(legacyMigrationSourceSummary),
+        }) }
+      }
+      case 'migration/apply': {
+        parseEmptyPayload(payload)
+        const plans = discoverLegacyMemoryMigration(store.root)
+        if (plans.length === 0) {
+          return { ok: true, value: parseLegacyMigrationApplyResponse({
+            status: 'nothing-to-do',
+            importedRecords: 0,
+            conflicts: 0,
+            backups: [],
+            globalUpdated: false,
+            issues: [],
+          }) }
+        }
+        let importedRecords = 0
+        let conflicts = 0
+        let globalUpdated = false
+        const backups: string[] = []
+        const issues: string[] = []
+        for (const plan of plans) {
+          const result = applyLegacyMemoryMigration(plan.source, store.root)
+          importedRecords += result.importedRecords
+          conflicts += result.conflicts.length
+          if (result.backup !== undefined) backups.push(result.backup)
+          if (result.globalAction !== 'none') globalUpdated = true
+          issues.push(...result.issues)
+        }
+        return { ok: true, value: parseLegacyMigrationApplyResponse({
+          status: importedRecords > 0 || globalUpdated ? 'applied' : 'nothing-to-do',
+          importedRecords,
+          conflicts,
+          backups,
+          globalUpdated,
+          issues,
+        }) }
+      }
       case 'global/read':
         parseEmptyPayload(payload)
         return { ok: true, value: parseGlobalMemoryView(await store.readGlobal()) }

@@ -482,7 +482,8 @@ export function previewWorkspaceChanges(
   return { records, index, revision, changed }
 }
 
-function readWorkspaceDirectory(requestedDirectory: string): WorkspaceMemoryView {
+/** Read one Workspace directory and derive its index and revision. */
+export function readWorkspaceDirectory(requestedDirectory: string): WorkspaceMemoryView {
   const directory = readableWorkspaceDirectory(requestedDirectory)
   if (directory === undefined) return emptyWorkspaceView()
   const files = readdirSync(directory, { withFileTypes: true })

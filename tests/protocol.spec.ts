@@ -5,6 +5,8 @@ import {
   parseGlobalMemoryView,
   parseGlobalReplacePayload,
   parseGlobalReplaceResponse,
+  parseLegacyMigrationApplyResponse,
+  parseLegacyMigrationInspectResponse,
   parseMemoryStatus,
   parseSessionListResponse,
   parseSessionConsolidatePayload,
@@ -254,5 +256,42 @@ describe('Memory RPC protocol', () => {
     expect(() => parseConsolidationModelSelectPayload({
       expectedRevision: 'sha256:models', provider: 'p', model: 'm', debugEnabled: 'yes',
     })).toThrow(/boolean/)
+  })
+})
+
+describe('Legacy migration wire responses', () => {
+  it('accepts closed valid values', () => {
+    expect(parseLegacyMigrationInspectResponse({
+      target: 'C:\\Users\\me\\.dsh\\memory',
+      sources: [{
+        path: 'C:\\Users\\me\\.dsh\\profiles\\desktop\\.dsh\\memory',
+        recordsToImport: 42,
+        recordsInSource: 50,
+        conflicts: 2,
+        pendingGlobal: true,
+      }],
+    })).toMatchObject({ sources: [{ recordsToImport: 42, pendingGlobal: true }] })
+    expect(parseLegacyMigrationApplyResponse({
+      status: 'applied',
+      importedRecords: 42,
+      conflicts: 2,
+      backups: ['C:\\Users\\me\\.dsh\\memory-migration-backups\\x'],
+      globalUpdated: true,
+      issues: [],
+    })).toMatchObject({ status: 'applied', importedRecords: 42, globalUpdated: true })
+  })
+
+  it('rejects malformed values', () => {
+    expect(() => parseLegacyMigrationInspectResponse({ target: 'x', sources: [{ path: 'p' }] })).toThrow(/exactly/u)
+    expect(() => parseLegacyMigrationInspectResponse({
+      target: 'x',
+      sources: [{ path: 'p', recordsToImport: -1, recordsInSource: 1, conflicts: 0, pendingGlobal: false }],
+    })).toThrow(/non-negative/u)
+    expect(() => parseLegacyMigrationApplyResponse({
+      status: 'applied', importedRecords: 1, conflicts: 0, backups: [], globalUpdated: true, issues: [], extra: true,
+    })).toThrow(/exactly/u)
+    expect(() => parseLegacyMigrationApplyResponse({
+      status: 'unknown', importedRecords: 1, conflicts: 0, backups: [], globalUpdated: true, issues: [],
+    })).toThrow(/applied or nothing-to-do/u)
   })
 })

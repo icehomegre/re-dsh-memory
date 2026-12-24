@@ -2,9 +2,11 @@
 
 Fork-specific changes, starting with the first fork release 0.2.0 on top of upstream `dsh-memory` 0.1.5. Upstream history stays intact in git; this file starts at the point where the fork diverged.
 
-## Unreleased
+## 0.2.3 — 2026-12-24
 
 - Explicitly listed DSH `0.3.0-rc.3` and `0.3.0-rc.4` as supported versions in both READMEs and added `0.3.0-rc.3` to the compatibility smoke matrix. The existing `^0.3.0-rc.2` range already covers both releases; no runtime changes and no version bump.
+- Added a migration path for legacy `dsh-memory` / `re-dsh-memory` stores left outside the current `$DSH_HOME/memory` root (for example `%USERPROFILE%\.dsh\profiles\<profile>\.dsh\memory` from the old Windows cwd fallback). `re-dsh-memory-migrate` is a dry-run-by-default CLI that maps workspaces by key digest, copies only missing records, leaves same-name conflicts untouched, merges `GLOBAL.md`, backs up both roots and refreshes the affected indexes.
+- The Memory settings section now detects such legacy stores and offers a one-click import with the same safe merge behavior (backup first, never delete the old store, conflicts only reported).
 
 ## 0.2.2 — 2026-12-21
 

@@ -17,6 +17,31 @@ export interface MemoryStatus {
   workspaceCount: number
 }
 
+/** One auto-discovered legacy dsh-memory root that still has data to import. */
+export interface LegacyMigrationSourceView {
+  path: string
+  recordsToImport: number
+  recordsInSource: number
+  conflicts: number
+  pendingGlobal: boolean
+}
+
+/** Legacy dsh-memory roots offered by the Host for the Settings import action. */
+export interface LegacyMigrationInspectResponse {
+  target: string
+  sources: LegacyMigrationSourceView[]
+}
+
+/** Outcome of importing all offered legacy dsh-memory roots. */
+export interface LegacyMigrationApplyResponse {
+  status: 'applied' | 'nothing-to-do'
+  importedRecords: number
+  conflicts: number
+  backups: string[]
+  globalUpdated: boolean
+  issues: string[]
+}
+
 /** Complete global memory document and its current revision. */
 export interface GlobalMemoryView {
   content: string
@@ -284,6 +309,64 @@ export function parseMemoryStatus(value: unknown): MemoryStatus {
     root: record.root,
     globalBytes: record.globalBytes,
     workspaceCount: record.workspaceCount,
+  }
+}
+
+/** Parse the legacy migration banner payload before the Browser renders it. */
+export function parseLegacyMigrationInspectResponse(value: unknown): LegacyMigrationInspectResponse {
+  const record = requireRecord(value, 'legacy migration inspect response')
+  requireExactKeys(record, ['target', 'sources'], 'legacy migration inspect response')
+  const target = requireNonEmptyString(record.target, 'legacy migration inspect response.target')
+  if (!Array.isArray(record.sources)) throw new TypeError('legacy migration inspect response.sources must be an array')
+  const sources = record.sources.map((entry, index): LegacyMigrationSourceView => {
+    const label = `legacy migration inspect response.sources[${index}]`
+    const source = requireRecord(entry, label)
+    requireExactKeys(source, ['path', 'recordsToImport', 'recordsInSource', 'conflicts', 'pendingGlobal'], label)
+    if (!isNonNegativeInteger(source.recordsToImport)) throw new TypeError(`${label}.recordsToImport must be a non-negative integer`)
+    if (!isNonNegativeInteger(source.recordsInSource)) throw new TypeError(`${label}.recordsInSource must be a non-negative integer`)
+    if (!isNonNegativeInteger(source.conflicts)) throw new TypeError(`${label}.conflicts must be a non-negative integer`)
+    return {
+      path: requireNonEmptyString(source.path, `${label}.path`),
+      recordsToImport: source.recordsToImport,
+      recordsInSource: source.recordsInSource,
+      conflicts: source.conflicts,
+      pendingGlobal: requireBoolean(source.pendingGlobal, `${label}.pendingGlobal`),
+    }
+  })
+  return { target, sources }
+}
+
+/** Parse the result of importing the offered legacy dsh-memory roots. */
+export function parseLegacyMigrationApplyResponse(value: unknown): LegacyMigrationApplyResponse {
+  const record = requireRecord(value, 'legacy migration apply response')
+  requireExactKeys(record, [
+    'status',
+    'importedRecords',
+    'conflicts',
+    'backups',
+    'globalUpdated',
+    'issues',
+  ], 'legacy migration apply response')
+  if (record.status !== 'applied' && record.status !== 'nothing-to-do') {
+    throw new TypeError('legacy migration apply response.status must be applied or nothing-to-do')
+  }
+  if (!isNonNegativeInteger(record.importedRecords)) {
+    throw new TypeError('legacy migration apply response.importedRecords must be a non-negative integer')
+  }
+  if (!isNonNegativeInteger(record.conflicts)) {
+    throw new TypeError('legacy migration apply response.conflicts must be a non-negative integer')
+  }
+  if (!Array.isArray(record.backups)) throw new TypeError('legacy migration apply response.backups must be an array')
+  if (!Array.isArray(record.issues)) throw new TypeError('legacy migration apply response.issues must be an array')
+  return {
+    status: record.status,
+    importedRecords: record.importedRecords,
+    conflicts: record.conflicts,
+    backups: record.backups.map((entry, index) =>
+      requireNonEmptyString(entry, `legacy migration apply response.backups[${index}]`)),
+    globalUpdated: requireBoolean(record.globalUpdated, 'legacy migration apply response.globalUpdated'),
+    issues: record.issues.map((entry, index) =>
+      requireNonEmptyString(entry, `legacy migration apply response.issues[${index}]`)),
   }
 }
 

@@ -126,7 +126,9 @@ Memory Settings
   -> component renders or reports error
 ```
 
-当前 endpoints 是 `status`、`global/read`、`global/replace`、`workspaces/list`、`workspace/read`、`workspace/commit`、`sessions/list`、`sessions/consolidate`、`models/read` 和 `models/select`。Host 从合法 Workspace 目录派生稳定 opaque id，Browser 只用该 id 选择详情或提交变更；所有 Workspace wire value 均不暴露 cwd、内部 key 或绝对路径。
+当前 endpoints 是 `status`、`migration/inspect`、`migration/apply`、`global/read`、`global/replace`、`workspaces/list`、`workspace/read`、`workspace/commit`、`sessions/list`、`sessions/consolidate`、`models/read` 和 `models/select`。Host 从合法 Workspace 目录派生稳定 opaque id，Browser 只用该 id 选择详情或提交变更；所有 Workspace wire value 均不暴露 cwd、内部 key 或绝对路径。
+
+`migration/inspect` 只扫描 Host 侧已知的旧版默认根（`~/.dsh/memory`、`$DSH_HOME/profiles/*/.dsh/memory`、`$DSH_PROFILE_DIR/.dsh/memory`、`cwd/.dsh/memory`），只报告仍有缺少记录（或目标 GLOBAL 为空）的候选；Browser 不传路径。`migration/apply` 对这些 Host 候选执行安全合并：先备份源根与目标根到 `<memory dir 的父目录>/memory-migration-backups/<timestamp>/`，按 workspace key 末尾 16 位 digest 匹配并只复制缺少的记录，同名冲突不覆盖，空目标复制 `GLOBAL.md`、非空且不同则追加带 marker 的旧内容块，最后用 `readWorkspaceDirectory` 重建受影响 workspace 的索引。`re-dsh-memory-migrate` CLI 使用同一套 `src/memory-migration.ts` 逻辑（默认 dry-run、`--apply` 写入、`--to` 指定目标根），供无法自动发现的旧根手动迁移。
 
 下文的 `listSnapshots()` / `inspect()` 是插件内部 persistence 接口。Host 组装时通过 `adaptSessionPersistence()` 适配：新版 DSH 使用 `list({ signal })` 与 `open(id, 'read', { signal })` → `read(0, undefined, { signal })`，在 `finally` 中关闭 handle；旧版直接使用原接口。会话列表、整理输入与 worker 恢复共用这一边界，不获取写权限、不截断历史、不扫描文件，保留 snapshot revision 和前后稳定性检查。详见 [Session persistence 兼容决策](decisions/implemented/bug-fix/2026-09-10-session-persistence-handles.md)。
 

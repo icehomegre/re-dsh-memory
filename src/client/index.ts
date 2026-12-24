@@ -4,6 +4,8 @@ import { MemorySection, type MemoryApi } from './MemorySection.tsx'
 import {
   parseGlobalMemoryView,
   parseGlobalReplaceResponse,
+  parseLegacyMigrationApplyResponse,
+  parseLegacyMigrationInspectResponse,
   parseMemoryStatus,
   parseSessionListResponse,
   parseSessionConsolidateResponse,
@@ -81,6 +83,8 @@ function createMemoryApi(connection: BrowserConnection): MemoryApi {
   }
   return {
     status: async signal => parseMemoryStatus(await call('status', {}, signal)),
+    inspectLegacyMigration: async signal => parseLegacyMigrationInspectResponse(await call('migration/inspect', {}, signal)),
+    applyLegacyMigration: async signal => parseLegacyMigrationApplyResponse(await call('migration/apply', {}, signal)),
     readGlobal: async signal => parseGlobalMemoryView(await call('global/read', {}, signal)),
     replaceGlobal: async (input, signal) => parseGlobalReplaceResponse(await call('global/replace', input, signal)),
     listWorkspaces: async signal => parseWorkspaceListResponse(await call('workspaces/list', {}, signal)),

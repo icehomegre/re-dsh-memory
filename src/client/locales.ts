@@ -100,6 +100,18 @@ export const en = {
   debugLocation: 'While enabled, detailed attempt logs are stored locally under $DSH_HOME/memory/debug/<review-id>/.',
   loopbackOnly: 'This page is available only from the loopback Web host.',
   conflict: 'GLOBAL.md changed since this page loaded. Refresh before saving again.',
+  migrationFound: 'Legacy dsh-memory data found',
+  migrationHelp: 'Import copies missing records into this memory root. It backs up both roots first and never deletes the old store; same-name records that differ are left unchanged.',
+  migrationSourceLine: '{path} — {count} of {total} records to import, {conflicts} conflicts',
+  migrationImport: 'Import legacy memory',
+  migrationImporting: 'Importing…',
+  migrationBlocked: 'Save or discard your changes before importing.',
+  migrationDone: 'Imported {count} legacy memory records.',
+  migrationNothing: 'Nothing left to import.',
+  migrationGlobalUpdated: 'GLOBAL.md was updated.',
+  migrationConflictsKept: '{count} same-name records differ and were left unchanged.',
+  migrationBackup: 'Backup: {path}',
+  migrationIssues: '{count} imported records could not be read; check the Workspace memory page.',
 } as const
 
 export type MemoryLocaleKey = keyof typeof en
@@ -204,6 +216,18 @@ export const zh: { [Key in MemoryLocaleKey]: string } = {
   debugLocation: '开启后，详细日志会保存在本机 $DSH_HOME/memory/debug/<review-id>/ 下。',
   loopbackOnly: '此页面只能从本机回环 Web Host 访问。',
   conflict: '此页面加载后 GLOBAL.md 已发生变化，请刷新后再保存。',
+  migrationFound: '发现旧版 dsh-memory 数据',
+  migrationHelp: '导入会把缺少的记录复制到当前记忆根目录。导入前会先备份新旧两个目录，不会删除旧库；同名但内容不同的记录保持原样。',
+  migrationSourceLine: '{path} — 旧库共 {total} 条记录，其中 {count} 条待导入，{conflicts} 条同名冲突',
+  migrationImport: '导入旧版记忆',
+  migrationImporting: '正在导入…',
+  migrationBlocked: '请先保存或放弃当前未保存的修改，再导入。',
+  migrationDone: '已导入 {count} 条旧版记忆。',
+  migrationNothing: '没有需要导入的内容。',
+  migrationGlobalUpdated: 'GLOBAL.md 已更新。',
+  migrationConflictsKept: '{count} 条同名记录内容不同，未覆盖，请手动比对。',
+  migrationBackup: '备份：{path}',
+  migrationIssues: '有 {count} 条导入的记录无法解析，请看工作区记忆页。',
 }
 
 export type MemoryTranslate = (

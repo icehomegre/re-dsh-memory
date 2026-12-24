@@ -62,6 +62,8 @@ node scripts/check-dsh-compat.mjs /absolute/path/to/dsh
 
 `.github/workflows/compat.yml` 每周一和手动触发时在 Ubuntu 上分别安装 `@deepseek-ai/dsh@0.3.0-rc.3` 与 `@deepseek-ai/dsh@0.3.0-rc.4` 跑这套冒烟；`.github/workflows/ci.yml` 在 `main` 与 `re-dsh-memory` 分支的 push 上跑 `pnpm run check`。
 
+旧版 `dsh-memory` 的数据迁移见 README「从旧版 dsh-memory 迁移」。核心逻辑在 `src/memory-migration.ts`，`tests/memory-migration.spec.ts` 覆盖 digest 映射、冲突不覆盖、GLOBAL 追加幂等与旧根发现；命令行入口为 `pnpm run build && node lib/migrate-legacy-memory.mjs --from <旧根>`（默认 dry-run，`--apply` 写入，`--to` 指定目标根）。
+
 单独验证旧版 Connection 兼容补丁（需要已安装依赖的 DSH 0.2.2 源码仓库；不读取用户 profile、不调用模型）：
 
 ```sh

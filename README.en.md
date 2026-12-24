@@ -23,7 +23,7 @@
 
 </div>
 
-> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. Version 0.2.2 is based on upstream 0.1.5 and includes DSH 0.3 compatibility, hardened persistence, index compression, Windows path fixes, and Workspace memory filtering. The upstream copyright and MIT license are preserved; this fork's modifications and additions are licensed under MITNC-1.0 (see [NOTICE.md](NOTICE.md)). See [CHANGELOG.md](CHANGELOG.md). This fork's package name is `@icehomegre/re-dsh-memory` and it is published to npm; see npm install below.
+> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. Version 0.2.3 is based on upstream 0.1.5 and includes DSH 0.3 compatibility, hardened persistence, index compression, Windows path fixes, and Workspace memory filtering. The upstream copyright and MIT license are preserved; this fork's modifications and additions are licensed under MITNC-1.0 (see [NOTICE.md](NOTICE.md)). See [CHANGELOG.md](CHANGELOG.md). This fork's package name is `@icehomegre/re-dsh-memory` and it is published to npm; see npm install below.
 
 ## Memory that carries forward
 
@@ -125,6 +125,24 @@ dsh plugin --profile web add "link:$PWD"
 ```
 
 Then restart `dsh web` completely. Bundle composition and the Host ESM entry are loaded at process startup; refreshing the Browser does not apply Host code changes.
+
+## Migrating from legacy dsh-memory
+
+On Windows where neither `DSH_HOME` nor `HOME` is set, upstream `@hr98w/dsh-memory` wrote memory under `.dsh/memory` in its launch directory (for example `%USERPROFILE%\.dsh\profiles\<profile>\.dsh\memory`). This fork uses `$DSH_HOME/memory` (default `~/.dsh/memory`). If Workspace Memory looks empty after upgrading, migrate the old store:
+
+- **From the UI**: open Settings → Memory. If the Host finds an importable legacy store, a “Legacy dsh-memory data found” banner shows the pending record count. Choose “Import legacy memory”. The import backs up both roots first, copies only missing records, merges `GLOBAL.md`, and never deletes the old store; same-name records with different content stay unchanged and are counted as conflicts.
+- **From the command line**:
+
+  ```sh
+  # Dry run first: changes nothing.
+  npx -y -p @icehomegre/re-dsh-memory re-dsh-memory-migrate --from "C:\Users\you\.dsh\profiles\desktop\.dsh\memory"
+  # Review the plan, then write (backs up both roots first).
+  npx -y -p @icehomegre/re-dsh-memory re-dsh-memory-migrate --from "C:\Users\you\.dsh\profiles\desktop\.dsh\memory" --apply
+  ```
+
+  `--to` overrides the target root (by default `$DSH_HOME/memory` or `~/.dsh/memory`); `--json` prints machine-readable output. From a source checkout you can also run `node lib/migrate-legacy-memory.mjs …` after `pnpm run build`.
+
+If `DSH_HOME` was always set, upstream and this fork use the same `$DSH_HOME/memory`, so no migration is normally needed. Old Workspace keys used ASCII slugs while new keys keep Unicode; `scopeForCwd()` keeps using an existing legacy key directory, so the key-name difference alone does not lose data—only a legacy store in the wrong location needs migration.
 
 ## Getting started
 
