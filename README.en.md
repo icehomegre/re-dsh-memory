@@ -23,7 +23,7 @@
 
 </div>
 
-> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. Version 0.2.3 is based on upstream 0.1.5 and includes DSH 0.3 compatibility, hardened persistence, index compression, Windows path fixes, and Workspace memory filtering. The upstream copyright and MIT license are preserved; this fork's modifications and additions are licensed under MITNC-1.0 (see [NOTICE.md](NOTICE.md)). See [CHANGELOG.md](CHANGELOG.md). This fork's package name is `@icehomegre/re-dsh-memory` and it is published to npm; see npm install below.
+> **re-dsh-memory** is a personal, heavily modified fork of [hr98w/dsh-memory](https://github.com/hr98w/dsh-memory), developed on the `re-dsh-memory` branch. Version 0.2.4 is based on upstream 0.1.5 and includes DSH 0.3/0.4 compatibility, hardened persistence, index compression, Windows path fixes, and Workspace memory filtering. The upstream copyright and MIT license are preserved; this fork's modifications and additions are licensed under MITNC-1.0 (see [NOTICE.md](NOTICE.md)). See [CHANGELOG.md](CHANGELOG.md). This fork's package name is `@icehomegre/re-dsh-memory` and it is published to npm; see npm install below.
 
 ## Memory that carries forward
 
@@ -101,7 +101,7 @@ Workspace memory can be filtered by name, description, type, or content; multipl
 
 ### Requirements
 
-- DeepSeek Harness `^0.2.2-rc.5 || ^0.3.0-rc.2` (including `0.3.0-rc.2`, `0.3.0-rc.3`, and `0.3.0-rc.4`) and a working `dsh web` command.
+- DeepSeek Harness `^0.2.2-rc.5 || ^0.3.0-rc.2 || ^0.4.0-rc.1` (including `0.3.0-rc.2`, `0.3.0-rc.3`, `0.3.0-rc.4`, and `0.4.0-rc.1`) and a working `dsh web` command.
 - Building from source also requires Node.js `^22.19.0 || >=24.0.0` and pnpm.
 
 ### Install from npm

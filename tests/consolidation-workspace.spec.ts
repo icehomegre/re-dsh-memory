@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 describe('DedicatedConsolidationWorkspace', () => {
-  it('creates a private cwd and attaches Sessions through the native Workspace registry', async () => {
+  it('creates a private cwd and attaches Sessions through a legacy Workspace registry', async () => {
     const root = mkdtempSync(join(tmpdir(), 'dsh-memory-consolidation-workspace-'))
     roots.push(root)
     const directory = join(root, 'runtime', 'consolidator')
@@ -40,6 +40,59 @@ describe('DedicatedConsolidationWorkspace', () => {
       { path: realpathSync(directory), title: CONSOLIDATION_WORKSPACE_TITLE },
       { sessionId: 'session-worker' },
     ])
+  })
+
+  it('resolves the cwd from the default environment on a DSH 0.4 Workspace registry', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-memory-consolidation-workspace-'))
+    roots.push(root)
+    const directory = join(root, 'runtime', 'consolidator')
+    const calls: unknown[] = []
+    const placement = new DedicatedConsolidationWorkspace(directory, () => ({
+      async create(path, title) {
+        calls.push({ path, title })
+        return {
+          defaultEnvironmentId: 'environment-1',
+          async attachSession(sessionId) { calls.push({ sessionId }) },
+        }
+      },
+      environments: {
+        mainDirectory(id) {
+          calls.push({ mainDirectory: id })
+          return realpathSync(directory)
+        },
+      },
+    }))
+
+    const prepared = await placement.prepare()
+    await prepared.attachSession(SessionId('session-worker'))
+
+    expect(prepared.cwd).toBe(realpathSync(directory))
+    expect(calls).toEqual([
+      { path: realpathSync(directory), title: CONSOLIDATION_WORKSPACE_TITLE },
+      { mainDirectory: 'environment-1' },
+      { sessionId: 'session-worker' },
+    ])
+  })
+
+  it('rejects a default environment that resolves to another directory', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-memory-consolidation-workspace-'))
+    roots.push(root)
+    await expect(new DedicatedConsolidationWorkspace(join(root, 'consolidator'), () => ({
+      async create() {
+        return { defaultEnvironmentId: 'environment-1', async attachSession() {} }
+      },
+      environments: { mainDirectory: () => '/unexpected' },
+    })).prepare()).rejects.toThrow(/unexpected path/)
+  })
+
+  it('rejects a Workspace whose default environment directory cannot be resolved', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-memory-consolidation-workspace-'))
+    roots.push(root)
+    await expect(new DedicatedConsolidationWorkspace(join(root, 'consolidator'), () => ({
+      async create() {
+        return { defaultEnvironmentId: 'environment-1', async attachSession() {} }
+      },
+    })).prepare()).rejects.toThrow(/default environment directory/)
   })
 
   it('still isolates the physical cwd when the Workspace registry is unavailable', async () => {

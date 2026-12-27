@@ -22,6 +22,7 @@ jobs:
         dsh:
           - 0.3.0-rc.3
           - 0.3.0-rc.4
+          - 0.4.0-rc.1
 
     steps:
       - name: Check out repository

@@ -15,17 +15,32 @@ export function isConsolidationWorkspaceCwd(cwd: string | undefined, directory: 
 }
 
 export interface MemoryWorkspace {
-  readonly path: string
+  /** DSH 0.2–0.3 exposed the Workspace directory directly. */
+  readonly path?: string
+  /** DSH 0.4 resolves the directory through the default environment. */
+  readonly defaultEnvironmentId?: string
   attachSession(sessionId: SessionId): Promise<void>
 }
 
 export interface MemoryWorkspaceCreator {
   create(path: string, title?: string): Promise<MemoryWorkspace>
+  readonly environments?: {
+    mainDirectory(id: string): string
+  }
 }
 
 /** DSH registry capabilities shared by worker placement and Session archive filtering. */
 export interface MemoryWorkspaceRegistry extends MemoryWorkspaceCreator {
   readonly archivedSessionIds: readonly string[]
+}
+
+function workspaceDirectory(registry: MemoryWorkspaceCreator, workspace: MemoryWorkspace): string {
+  if (workspace.path !== undefined) return workspace.path
+  if (workspace.defaultEnvironmentId !== undefined) {
+    const directory = registry.environments?.mainDirectory(workspace.defaultEnvironmentId)
+    if (directory !== undefined) return directory
+  }
+  throw new Error('consolidation Workspace did not expose its default environment directory')
 }
 
 export interface PreparedConsolidationWorkspace {
@@ -52,11 +67,12 @@ export class DedicatedConsolidationWorkspace implements ConsolidationWorkspacePl
       return { cwd: directory, attachSession: async () => undefined }
     }
     const workspace = await registry.create(directory, CONSOLIDATION_WORKSPACE_TITLE)
-    if (workspace.path !== directory) {
-      throw new Error(`consolidation Workspace resolved to an unexpected path: ${workspace.path}`)
+    const workspacePath = workspaceDirectory(registry, workspace)
+    if (workspacePath !== directory) {
+      throw new Error(`consolidation Workspace resolved to an unexpected path: ${workspacePath}`)
     }
     return {
-      cwd: workspace.path,
+      cwd: workspacePath,
       attachSession: sessionId => workspace.attachSession(sessionId),
     }
   }

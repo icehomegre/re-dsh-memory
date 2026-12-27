@@ -2,6 +2,12 @@
 
 Fork-specific changes, starting with the first fork release 0.2.0 on top of upstream `dsh-memory` 0.1.5. Upstream history stays intact in git; this file starts at the point where the fork diverged.
 
+## 0.2.4 — 2026-12-27
+
+- Added DSH `0.4.0-rc.1` support without narrowing the published compatibility range: `engines.dsh` and the optional DSH peers now accept `^0.2.2-rc.5`, `^0.3.0-rc.2`, and `^0.4.0-rc.1`.
+- Adapted consolidation Workspace lookup to DSH 0.4's environment model. The plugin reads `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` when the registry exposes environments, and keeps the legacy `workspace.path` lookup for DSH 0.2 and 0.3. No memory files, receipts, settings, or indexes are rewritten.
+- Added DSH `0.4.0-rc.1` to the scheduled and manually dispatchable compatibility smoke matrix.
+
 ## 0.2.3 — 2026-12-24
 
 - Explicitly listed DSH `0.3.0-rc.3` and `0.3.0-rc.4` as supported versions in both READMEs and added `0.3.0-rc.3` to the compatibility smoke matrix. The existing `^0.3.0-rc.2` range already covers both releases; no runtime changes and no version bump.
